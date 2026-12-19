@@ -24,9 +24,18 @@
     </details>
 
     <main>
-      <!-- Camera view arrives in Phase 1 -->
-      <section class="stage" aria-label="Camera">
-        <p class="stage-note">Camera and hand tracking arrive in Phase 1.</p>
+      <!-- Camera + hand skeleton. Video is processed on this device only. -->
+      <section class="stage" id="stage" aria-label="Camera">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hud" id="hud" hidden>
+          <span id="fps">0 FPS</span> · <span id="hand-count">0 hands</span>
+        </div>
+        <div class="stage-note" id="stage-note">
+          <p>SignSetu needs your camera to see your hands.<br />Video stays on this device and is never uploaded.</p>
+          <button id="btn-camera" type="button">Start camera</button>
+        </div>
+        <button id="btn-switch" type="button" class="switch" hidden aria-label="Switch front or back camera">⟲ Switch</button>
       </section>
 
       <!-- Large, high-contrast captions: Tamil first, English second -->

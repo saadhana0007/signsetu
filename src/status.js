@@ -5,8 +5,8 @@
 const ICON = { ok: '✓', warn: '!', bad: '✗', todo: '…' };
 
 export const status = {
-  camera: { label: 'Camera', state: 'todo', detail: 'Phase 1' },
-  hands: { label: 'Hands', state: 'todo', detail: 'Phase 1' },
+  camera: { label: 'Camera', state: 'todo', detail: 'tap Start camera' },
+  hands: { label: 'Hands', state: 'todo', detail: 'loading model…' },
   model: { label: 'Model', state: 'todo', detail: 'Phase 3' },
   llm: { label: 'LLM', state: 'todo', detail: 'checking…' },
   voice: { label: 'Voice ta-IN', state: 'todo', detail: 'checking…' },

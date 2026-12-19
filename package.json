@@ -10,7 +10,11 @@
     "test": "vitest run",
     "health": "node --no-warnings scripts/health.mjs",
     "dev:vercel": "vercel dev",
-    "dev:http": "vite --mode http"
+    "dev:http": "vite --mode http",
+    "wasm": "node scripts/copy-wasm.mjs",
+    "predev": "node scripts/copy-wasm.mjs",
+    "predev:http": "node scripts/copy-wasm.mjs",
+    "prebuild": "node scripts/copy-wasm.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "^2.3.0",
