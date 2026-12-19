@@ -3,7 +3,6 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "git": { "deploymentEnabled": false },
   "functions": {
     "api/*.js": { "includeFiles": "src/data/**", "maxDuration": 20 }
   }
