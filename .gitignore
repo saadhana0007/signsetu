@@ -34,3 +34,6 @@ dist-ssr
 
 # MediaPipe WASM is copied from node_modules at dev/build time
 public/mediapipe/
+
+# Recorded dataset (contains team members' names); kept local
+data/dataset*.json
