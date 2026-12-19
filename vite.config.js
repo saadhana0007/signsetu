@@ -21,6 +21,11 @@ export default defineConfig(({ mode }) => {
     plugins: [ssl && basicSsl(), devApi()].filter(Boolean),
     server: ssl ? { host: true } : { host: 'localhost', port: 5180 },
     preview: { host: true },
-    test: { environment: 'node', include: ['tests/**/*.test.js'] },
+    test: {
+      environment: 'node',
+      include: ['tests/**/*.test.js'],
+      // tfjs-core's deep ESM files are bundler-style; let Vite transform them in tests.
+      server: { deps: { inline: [/@tensorflow\/tfjs-core/] } },
+    },
   };
 });

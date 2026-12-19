@@ -41,6 +41,8 @@
           <button id="btn-export" type="button">Download dataset.json</button>
           <label class="button secondary">Import / merge file<input id="import" type="file" accept=".json,application/json" hidden /></label>
         </div>
+        <button id="btn-train" type="button">Train model from this data</button>
+        <p class="hint" id="train-status">Training takes about a minute. It downloads model.json, weights.bin, labels.json and gate.json: put all four in signsetu/public/model/. (Or run <code>npm run train</code> with data/dataset.json.)</p>
         <div class="row">
           <button id="btn-undo" type="button" class="secondary">Undo last recording</button>
           <button id="btn-clear" type="button" class="danger">Clear all</button>

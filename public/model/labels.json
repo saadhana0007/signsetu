@@ -1,0 +1,25 @@
+{
+  "labels": [
+    "ME",
+    "WATER",
+    "WANT",
+    "HELP",
+    "FOOD",
+    "DOCTOR",
+    "PAIN",
+    "MEDICINE",
+    "TOILET",
+    "BUS",
+    "WHERE",
+    "HOW_MUCH",
+    "THANK_YOU",
+    "YES",
+    "NO",
+    "NONE"
+  ],
+  "noSign": "NONE",
+  "threshold": 0.8,
+  "trainedOn": 1360,
+  "people": 2,
+  "date": "2026-12-19T16:29:10.184Z"
+}

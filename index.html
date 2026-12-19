@@ -29,7 +29,15 @@
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
         <div class="hud" id="hud" hidden>
-          <span id="fps">0 FPS</span> · <span id="hand-count">0 hands</span>
+          <span id="fps">0 FPS</span> · <span id="hand-count">0 hands</span> · <span id="live-sign">no sign</span>
+        </div>
+        <!-- Progress ring: fills while a sign is held; full = confirmed (0.7 s) -->
+        <div class="hold" id="hold" hidden>
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="hold-track" cx="50" cy="50" r="44" />
+            <circle class="hold-fill" id="hold-fill" cx="50" cy="50" r="44" />
+          </svg>
+          <div class="hold-text"><span id="hold-ta" lang="ta"></span><span id="hold-en"></span></div>
         </div>
         <div class="stage-note" id="stage-note">
           <p>SignSetu needs your camera to see your hands.<br />Video stays on this device and is never uploaded.</p>

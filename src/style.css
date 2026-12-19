@@ -98,6 +98,42 @@ main { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px 
 }
 @media (min-width: 768px) { .stage { aspect-ratio: 4 / 3; } }
 
+/* Hold-to-confirm ring, bottom-left of the camera view */
+.hold {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+}
+.hold svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hold-track { fill: none; stroke: #263445; stroke-width: 8; }
+.hold-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 276.5; /* 2 * pi * 44 */
+  stroke-dashoffset: 276.5;
+}
+.hold.done .hold-fill { stroke: var(--ok); }
+.hold-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  line-height: 1.15;
+}
+#hold-ta { font-size: 1.05rem; font-weight: 700; }
+#hold-en { font-size: 0.75rem; color: var(--muted); }
+
+/* A confirmed word flashes in the caption box */
+.captions.flash { animation: flash 0.6s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--ok); } to { box-shadow: 0 0 0 0 transparent; } }
+
 .captions { background: #000; border-radius: var(--radius); padding: 14px; }
 .cap-ta { margin: 0; font-size: clamp(1.6rem, 6vw, 2.4rem); font-weight: 700; line-height: 1.3; }
 .cap-en { margin: 6px 0 0; font-size: clamp(1.2rem, 4.5vw, 1.8rem); color: var(--accent); }

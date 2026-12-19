@@ -1,4 +1,4 @@
-// Dataset recorder (dev tool, not part of the app build).
+﻿// Dataset recorder (dev tool, not part of the app build).
 // Pick a sign, press Record, hold the sign: N landmark samples are saved.
 // Data lives in this browser's localStorage until you download dataset.json.
 import '../src/style.css';
@@ -45,7 +45,7 @@ const signSelect = $('sign');
 for (const s of vocab.signs) {
   const opt = document.createElement('option');
   opt.value = s.id;
-  opt.textContent = `${s.id}${s.ta ? ' · ' + s.ta : ''}`;
+  opt.textContent = `${s.id}${s.ta ? ' Â· ' + s.ta : ''}`;
   signSelect.append(opt);
 }
 $('person').value = localStorage.getItem(PERSON_KEY) || '';
@@ -55,7 +55,7 @@ function updateHint() {
   const sign = vocab.signs.find((s) => s.id === signSelect.value);
   $('sign-hint').textContent = sign?.noSign
     ? 'NONE = "no sign": move your hands around randomly, rest them, half-make other signs.'
-    : `${sign.en}${sign.islrtc ? ' · ISLRTC: ' + sign.islrtc : ' · add the ISLRTC reference in signs.json'}`;
+    : `${sign.en}${sign.islrtc ? ' Â· ISLRTC: ' + sign.islrtc : ' Â· add the ISLRTC reference in signs.json'}`;
 }
 signSelect.addEventListener('change', updateHint);
 $('batch').addEventListener('input', () => ($('btn-record').textContent = `Record ${batchSize()} samples`));
@@ -76,7 +76,7 @@ function renderCounts() {
     .join('');
   $('counts').innerHTML = head + rows;
   const doneSigns = vocab.signs.filter((s) => (counts[s.id]?.total || 0) >= TARGET).length;
-  $('total').textContent = `${samples.length} samples · ${doneSigns}/${vocab.signs.length} signs have ${TARGET}+`;
+  $('total').textContent = `${samples.length} samples Â· ${doneSigns}/${vocab.signs.length} signs have ${TARGET}+`;
 }
 
 function esc(text) {
@@ -159,7 +159,7 @@ async function record() {
     await sleep(16);
     if (performance.now() - started > n * SAMPLE_GAP_MS + 20000) break; // give up if no hands for 20 s
     if (!latest || latest.landmarks.length === 0) {
-      $('record-status').textContent = `No hand visible — ${batch.length}/${n}`;
+      $('record-status').textContent = `No hand visible â€” ${batch.length}/${n}`;
       continue;
     }
     if (performance.now() - lastT < SAMPLE_GAP_MS) continue;
@@ -219,6 +219,50 @@ $('btn-clear').addEventListener('click', () => {
   samples = [];
   lastBatchIds = [];
   save();
+});
+
+// ---- Train in the browser --------------------------------------------------
+$('btn-train').addEventListener('click', async () => {
+  const status = $('train-status');
+  const labels = vocab.signs.map((s) => s.id);
+  const missing = labels.filter((l) => !samples.some((s) => s.sign === l));
+  if (missing.length) {
+    status.textContent = `Record these signs first: ${missing.join(', ')}`;
+    return;
+  }
+  $('btn-train').disabled = true;
+  try {
+    // Loaded only when needed, so the recorder itself stays light.
+    const { tf } = await import('../src/tf.js');
+    await import('@tensorflow/tfjs-core/dist/register_all_gradients.js'); // needed to train
+    await tf.setBackend('cpu');
+    const { toTrainingData, trainModel, saveModelFiles, gateItems } = await import('../src/model.js');
+    const { buildGate } = await import('../src/gate.js');
+    const data = toTrainingData(samples, labels);
+    const epochs = 60;
+    const { model } = await trainModel(tf, data.xs, data.ys, labels.length, {
+      epochs,
+      onEpoch: (e, logs) => {
+        status.textContent = `Trainingâ€¦ epoch ${e + 1}/${epochs} (training accuracy ${(logs.acc * 100).toFixed(0)}%)`;
+      },
+    });
+    const noSign = vocab.signs.find((s) => s.noSign)?.id;
+    const people = new Set(data.samples.map((s) => s.person)).size;
+    const gate = buildGate(gateItems(data, noSign), { margin: 1.5 }); // same margin as scripts/train.mjs
+    await saveModelFiles(tf, model, labels, { noSign, threshold: 0.8, trainedOn: data.xs.length, people }, async (name, content) => {
+      const blob = new Blob([content], { type: name.endsWith('.bin') ? 'application/octet-stream' : 'application/json' });
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+      a.click();
+      await sleep(400); // browsers block several downloads fired at the same instant
+      URL.revokeObjectURL(a.href);
+    }, gate);
+    status.textContent = 'Done: put model.json, weights.bin, labels.json and gate.json into signsetu/public/model/, then reload the app.';
+  } catch (err) {
+    console.error(err);
+    status.textContent = `Training failed: ${err.message}`;
+  } finally {
+    $('btn-train').disabled = false;
+  }
 });
 
 renderCounts();

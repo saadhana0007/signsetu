@@ -1,11 +1,33 @@
-// SignSetu app bootstrap. Phase 1: camera + hand landmarks.
+// SignSetu app bootstrap.
+// Phase 1: camera + hand landmarks. Phase 3: classify, hold to confirm, speak the word.
 import './style.css';
 import { render, setStatus, llmStateFromHealth, voiceStateFromVoices } from './status.js';
 import { startCamera, hasMultipleCameras, cameraErrorMessage } from './camera.js';
 import { createHands, detectHands, drawHands } from './hands.js';
 import { createFpsMeter } from './fps.js';
+import { normaliseFrame, handsFromResult } from './normalise.js';
+import { loadClassifier, classify } from './classifier.js';
+import { createConfirmer } from './confirm.js';
+import { speak } from './speech.js';
+import vocab from './data/signs.json';
 
 render();
+
+// ---- Sign model ------------------------------------------------------------
+const signInfo = Object.fromEntries(vocab.signs.map((s) => [s.id, s]));
+let classifier = null;
+const confirmer = createConfirmer();
+setStatus('model', 'todo', 'loading…');
+loadClassifier()
+  .then((c) => {
+    classifier = c;
+    confirmer.config.noSign = c.noSign;
+    setStatus('model', 'ok', `${c.labels.length - 1} signs + no-sign`);
+  })
+  .catch((err) => {
+    console.error(err);
+    setStatus('model', 'bad', `sign model failed to load: ${err.message}`);
+  });
 
 // ---- Camera + hand tracking ------------------------------------------------
 const stage = document.getElementById('stage');
@@ -78,8 +100,58 @@ function loop() {
     drawHands(ctx, result);
     fps.tick(now);
     updateHud(result.landmarks.length);
+    recognise(result, now);
   }
   requestAnimationFrame(loop);
+}
+
+// ---- Recognise -> hold -> confirm -> speak ---------------------------------
+const holdEl = document.getElementById('hold');
+const holdFill = document.getElementById('hold-fill');
+const liveSign = document.getElementById('live-sign');
+const RING = 276.5;
+
+function recognise(result, now) {
+  if (!classifier) return;
+  let prediction = null;
+  if (result.landmarks.length) {
+    const features = normaliseFrame(handsFromResult(result), video.videoWidth / video.videoHeight);
+    prediction = classify(classifier, features);
+  }
+  // Testing aid: what the model sees right now ("?" = rejected as an unknown hand shape).
+  liveSign.textContent = !prediction
+    ? 'no sign'
+    : prediction.gated
+      ? `no sign (${prediction.raw}?)`
+      : prediction.label === classifier.noSign
+        ? 'no sign'
+        : `${prediction.label} ${(prediction.confidence * 100).toFixed(0)}%`;
+
+  const state = confirmer.update(prediction, now);
+  if (state.label) {
+    const info = signInfo[state.label] || {};
+    holdEl.hidden = false;
+    holdEl.classList.toggle('done', state.progress >= 1);
+    holdFill.style.strokeDashoffset = String(RING * (1 - state.progress));
+    document.getElementById('hold-ta').textContent = info.ta || state.label;
+    document.getElementById('hold-en').textContent = info.en || '';
+  } else {
+    holdEl.hidden = true;
+  }
+  if (state.confirmed) onConfirmed(state.confirmed);
+}
+
+/** A sign was held for 0.7 s: show it big and say it once. */
+function onConfirmed(label) {
+  const info = signInfo[label] || { en: label, ta: '' };
+  const capBox = document.querySelector('.captions');
+  document.getElementById('cap-ta').textContent = info.ta || '—';
+  document.getElementById('cap-en').textContent = info.en;
+  const lang = speak({ ta: info.ta, en: info.en });
+  document.getElementById('cap-source').textContent = `sign: ${label}${lang ? ` · spoken in ${lang}` : ' · no voice available'}`;
+  capBox.classList.remove('flash');
+  void capBox.offsetWidth; // restart the flash animation
+  capBox.classList.add('flash');
 }
 
 let lastHudUpdate = 0;
