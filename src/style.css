@@ -153,6 +153,29 @@ button {
 }
 button.secondary { background: var(--panel); color: var(--text); }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+
+/* Keyword buffer */
+.keywords { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; }
+.kw-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.kw-chips:empty { display: none; }
+.kw-chip {
+  display: grid; padding: 6px 12px; border-radius: 999px;
+  background: var(--accent); color: #0b0f14; line-height: 1.15; text-align: center;
+}
+.kw-chip .ta { font-weight: 700; font-size: 1.05rem; }
+.kw-chip .en { font-size: 0.7rem; opacity: 0.8; }
+.kw-chip.new { animation: pop 0.35s ease-out; }
+@keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+.kw-empty { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.kw-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+button.speak { font-size: 1.15rem; }
+button.speak.busy { opacity: 0.7; }
+.lang-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); }
+.lang-pick select {
+  min-height: 44px; flex: 1; font: inherit; color: var(--text);
+  background: var(--panel); border: 1px solid var(--todo); border-radius: var(--radius); padding: 0 10px;
+}
 
 @media (min-width: 768px) {
   body { max-width: 720px; margin: 0 auto; }

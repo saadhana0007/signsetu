@@ -44,7 +44,7 @@ async function httpError(res) {
 }
 
 // ---- Gemini (Google AI Studio) -------------------------------------------
-export async function callGemini({ system, user, maxTokens = 100, json = false }, cfg, timeoutMs) {
+export async function callGemini({ system, user, maxTokens = 100, json = false, temperature = 0.2 }, cfg, timeoutMs) {
   requireConfig('gemini', cfg);
   const ai = new GoogleGenAI({ apiKey: cfg.key });
   const controller = new AbortController();
@@ -53,7 +53,7 @@ export async function callGemini({ system, user, maxTokens = 100, json = false }
     contents: user,
     config: {
       systemInstruction: system,
-      temperature: 0.2,
+      temperature,
       maxOutputTokens: maxTokens,
       abortSignal: controller.signal,
       ...(json ? { responseMimeType: 'application/json' } : {}),
@@ -70,7 +70,7 @@ export async function callGemini({ system, user, maxTokens = 100, json = false }
 }
 
 // ---- OpenAI-compatible chat (Groq and Sarvam share this shape) ------------
-async function callChat(url, headers, { system, user, maxTokens = 100, json = false }, model, timeoutMs, label) {
+async function callChat(url, headers, { system, user, maxTokens = 100, json = false, temperature = 0.2 }, model, timeoutMs, label, extra = {}) {
   const controller = new AbortController();
   const req = fetch(url, {
     method: 'POST',
@@ -78,13 +78,14 @@ async function callChat(url, headers, { system, user, maxTokens = 100, json = fa
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({
       model,
-      temperature: 0.2,
+      temperature,
       max_tokens: maxTokens,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
       ...(json ? { response_format: { type: 'json_object' } } : {}),
+      ...extra,
     }),
   }).then(async (res) => {
     if (!res.ok) throw await httpError(res);
@@ -101,20 +102,34 @@ async function callChat(url, headers, { system, user, maxTokens = 100, json = fa
 
 export function callGroq(prompt, cfg, timeoutMs) {
   requireConfig('groq', cfg);
-  return callChat(GROQ_URL, { Authorization: `Bearer ${cfg.key}` }, prompt, cfg.model, timeoutMs, 'groq');
+  // gpt-oss models "think" before answering and that thinking counts toward
+  // max_tokens: keep thinking low and leave room for it (measured: 0.4-0.7 s).
+  const reasoning = /gpt-oss/.test(cfg.model);
+  return callChat(
+    GROQ_URL,
+    { Authorization: `Bearer ${cfg.key}` },
+    reasoning ? { ...prompt, maxTokens: (prompt.maxTokens ?? 100) + 500 } : prompt,
+    cfg.model,
+    timeoutMs,
+    'groq',
+    reasoning ? { reasoning_effort: 'low' } : {},
+  );
 }
 
-export function callSarvam(prompt, cfg, timeoutMs) {
+export async function callSarvam(prompt, cfg, timeoutMs) {
   requireConfig('sarvam', cfg);
   // Sarvam's JSON mode support varies by model, so we ask for JSON in the prompt only.
-  return callChat(
+  // reasoning_effort: null turns its thinking off (measured: ~0.2 s instead of ~1.8 s).
+  const text = await callChat(
     SARVAM_URL,
     { 'api-subscription-key': cfg.key },
     { ...prompt, json: false },
     cfg.model,
     timeoutMs,
     'sarvam',
+    { reasoning_effort: null },
   );
+  return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
 export const PROVIDERS = {

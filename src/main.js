@@ -1,5 +1,6 @@
 // SignSetu app bootstrap.
 // Phase 1: camera + hand landmarks. Phase 3: classify, hold to confirm, speak the word.
+// Phase 4: keyword chips -> sentence (Gemini/Groq/Sarvam/phrase table) -> Tamil speech.
 import './style.css';
 import { render, setStatus, llmStateFromHealth, voiceStateFromVoices } from './status.js';
 import { startCamera, hasMultipleCameras, cameraErrorMessage } from './camera.js';
@@ -8,7 +9,9 @@ import { createFpsMeter } from './fps.js';
 import { normaliseFrame, handsFromResult } from './normalise.js';
 import { loadClassifier, classify } from './classifier.js';
 import { createConfirmer } from './confirm.js';
-import { speak } from './speech.js';
+import { speak, speakSentence } from './speech.js';
+import { createKeywordBuffer } from './keywords.js';
+import { getSentence } from './sentence.js';
 import vocab from './data/signs.json';
 
 render();
@@ -141,18 +144,92 @@ function recognise(result, now) {
   if (state.confirmed) onConfirmed(state.confirmed);
 }
 
-/** A sign was held for 0.7 s: show it big and say it once. */
+/** A sign was held for 0.7 s: add it as a chip and say the word once (device voice only: instant). */
 function onConfirmed(label) {
   const info = signInfo[label] || { en: label, ta: '' };
-  const capBox = document.querySelector('.captions');
-  document.getElementById('cap-ta').textContent = info.ta || '—';
-  document.getElementById('cap-en').textContent = info.en;
-  const lang = speak({ ta: info.ta, en: info.en });
-  document.getElementById('cap-source').textContent = `sign: ${label}${lang ? ` · spoken in ${lang}` : ' · no voice available'}`;
+  if (!keywords.add(label)) {
+    showCaption({ ta: '', en: 'Too many words: tap Speak or Clear' }, '');
+    return;
+  }
+  speak({ ta: info.ta, en: info.en }, voicePref());
+}
+
+// ---- Keyword chips -> sentence -> speech ----------------------------------
+const capBox = document.querySelector('.captions');
+const chipsEl = document.getElementById('kw-chips');
+const btnUndo = document.getElementById('btn-undo');
+const btnClear = document.getElementById('btn-clear');
+const btnSpeak = document.getElementById('btn-speak');
+const voiceLang = document.getElementById('voice-lang');
+const voicePref = () => voiceLang.value;
+
+const keywords = createKeywordBuffer(renderChips);
+let lastCount = 0;
+function renderChips(words) {
+  chipsEl.replaceChildren(
+    ...words.map((w, i) => {
+      const info = signInfo[w] || {};
+      const li = document.createElement('li');
+      li.className = 'kw-chip' + (i === words.length - 1 && words.length > lastCount ? ' new' : '');
+      const ta = Object.assign(document.createElement('span'), { className: 'ta', lang: 'ta', textContent: info.ta || w });
+      const en = Object.assign(document.createElement('span'), { className: 'en', textContent: w });
+      li.append(ta, en);
+      return li;
+    }),
+  );
+  lastCount = words.length;
+  document.getElementById('kw-empty').hidden = words.length > 0;
+  btnUndo.disabled = btnClear.disabled = btnSpeak.disabled = words.length === 0;
+}
+
+function showCaption({ ta, en }, source) {
+  document.getElementById('cap-ta').textContent = ta || '—';
+  document.getElementById('cap-en').textContent = en || '—';
+  document.getElementById('cap-source').textContent = source;
   capBox.classList.remove('flash');
   void capBox.offsetWidth; // restart the flash animation
   capBox.classList.add('flash');
 }
+
+const SOURCE_LABEL = {
+  gemini: 'Gemini',
+  groq: 'Groq (backup)',
+  sarvam: 'Sarvam (backup)',
+  'phrase-table': 'offline phrase table',
+  words: 'signed words only (no sentence available)',
+};
+
+/** Speak button: build the sentence, show it, say it. Captions always appear, even if audio fails. */
+async function speakKeywords() {
+  const words = keywords.words;
+  if (!words.length) return;
+  btnSpeak.disabled = true;
+  btnSpeak.classList.add('busy');
+  btnSpeak.textContent = '… யோசிக்கிறது';
+  try {
+    const sentence = await getSentence(words);
+    const where = `${words.join(' · ')} → ${SOURCE_LABEL[sentence.source] || sentence.source}${sentence.cached ? ' (cached)' : ''}`;
+    showCaption(sentence, where);
+    const spoken = await speakSentence(sentence, voicePref());
+    const how = spoken.via === 'device' ? `device ${spoken.lang} voice` : spoken.via === 'sarvam' ? `Sarvam ${spoken.lang} voice` : 'no voice available — read the caption';
+    document.getElementById('cap-source').textContent = `${where} · ${how}`;
+    keywords.clear(); // ready for the next sentence
+  } finally {
+    btnSpeak.classList.remove('busy');
+    btnSpeak.textContent = '🔊 பேசு · Speak';
+    btnSpeak.disabled = keywords.words.length === 0;
+  }
+}
+
+// Dev-only testing hook (stripped from production builds): in the browser console,
+// signsetu.sign('ME') acts exactly as if ME had been held for 0.7 s.
+if (import.meta.env.DEV) window.signsetu = { sign: onConfirmed, keywords };
+
+btnUndo.addEventListener('click', () => keywords.undo());
+btnClear.addEventListener('click', () => keywords.clear());
+btnSpeak.addEventListener('click', speakKeywords);
+voiceLang.addEventListener('change', () => localStorage.setItem('signsetu.voice', voiceLang.value));
+voiceLang.value = localStorage.getItem('signsetu.voice') || 'ta';
 
 let lastHudUpdate = 0;
 function updateHud(count) {
@@ -217,29 +294,6 @@ function checkVoices() {
   }, 3000);
 }
 
-// ---- Test the /api/sentence endpoint ---------------------------------------
-async function testSentence() {
-  const capTa = document.getElementById('cap-ta');
-  const capEn = document.getElementById('cap-en');
-  const capSource = document.getElementById('cap-source');
-  capSource.textContent = 'asking /api/sentence…';
-  try {
-    const res = await fetch('/api/sentence', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keywords: ['ME', 'WATER', 'WANT'] }),
-    });
-    const out = await res.json();
-    if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-    capTa.textContent = out.ta;
-    capEn.textContent = out.en;
-    capSource.textContent = `source: ${out.source}`;
-  } catch (err) {
-    capSource.textContent = `error: ${err.message}`;
-  }
-}
-
-document.getElementById('btn-test-sentence').addEventListener('click', testSentence);
 document.getElementById('btn-recheck').addEventListener('click', checkHealth);
 
 checkVoices();

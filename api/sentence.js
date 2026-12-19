@@ -1,11 +1,10 @@
 // POST /api/sentence  body: {"keywords": ["ME","WATER","WANT"]}
-//
-// PHASE 0 STUB: answers from the offline phrase table only. The real
-// Gemini -> Groq -> Sarvam chain is wired in Phase 4. Every response says
-// which path answered in "source", so nothing pretends an LLM replied.
+// -> {"en","ta","source": "gemini"|"groq"|"sarvam"|"phrase-table", "tried": [...]}
+// Chain: Gemini -> Groq -> Sarvam (2.5 s timeout each) -> offline phrase table.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lookupPhrase, validKeywords } from '../src/phrases.js';
+import { validKeywords } from '../src/phrases.js';
+import { buildSentence } from './_lib/chain.js';
 
 let table;
 function phraseTable() {
@@ -14,19 +13,16 @@ function phraseTable() {
   return table;
 }
 
-export async function handleSentence(body) {
+export async function handleSentence(body, options = {}) {
   const keywords = body?.keywords;
   if (!validKeywords(keywords)) {
     return { status: 400, body: { error: 'Send {"keywords": ["ME","WATER","WANT"]} (1-12 short strings).' } };
   }
-  const hit = lookupPhrase(phraseTable(), keywords);
-  if (!hit) {
-    return {
-      status: 404,
-      body: { error: 'No phrase-table entry for these keywords (LLM chain arrives in Phase 4).', source: 'none', keywords },
-    };
+  const result = await buildSentence(keywords, { phraseTable: phraseTable(), ...options });
+  if (result.source === 'none') {
+    return { status: 502, body: { error: 'No LLM answered and there is no phrase-table entry for these keywords.', ...result, keywords } };
   }
-  return { status: 200, body: { ...hit, source: 'phrase-table', keywords } };
+  return { status: 200, body: { ...result, keywords } };
 }
 
 export async function POST(request) {

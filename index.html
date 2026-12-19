@@ -46,6 +46,17 @@
         <button id="btn-switch" type="button" class="switch" hidden aria-label="Switch front or back camera">⟲ Switch</button>
       </section>
 
+      <!-- Keyword buffer: confirmed signs collect here as chips -->
+      <section class="keywords" aria-label="Signed words">
+        <ul class="kw-chips" id="kw-chips" aria-live="polite"></ul>
+        <p class="kw-empty" id="kw-empty">Hold a sign to add it here · அடையாளத்தைப் பிடிக்கவும்</p>
+        <div class="kw-actions">
+          <button id="btn-undo" type="button" class="secondary" disabled aria-label="Remove last word">↶ Undo</button>
+          <button id="btn-clear" type="button" class="secondary" disabled aria-label="Clear all words">✕ Clear</button>
+          <button id="btn-speak" type="button" class="speak" disabled>🔊 பேசு · Speak</button>
+        </div>
+      </section>
+
       <!-- Large, high-contrast captions: Tamil first, English second -->
       <section class="captions" aria-live="polite" aria-label="Captions">
         <p class="cap-ta" id="cap-ta" lang="ta">—</p>
@@ -54,7 +65,12 @@
       </section>
 
       <div class="actions">
-        <button id="btn-test-sentence" type="button">Test sentence: ME · WATER · WANT</button>
+        <label class="lang-pick">Voice
+          <select id="voice-lang">
+            <option value="ta">தமிழ் first</option>
+            <option value="en">English first</option>
+          </select>
+        </label>
         <button id="btn-recheck" type="button" class="secondary">Recheck connections</button>
       </div>
     </main>

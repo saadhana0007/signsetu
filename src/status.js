@@ -51,6 +51,7 @@ export function voiceStateFromVoices(voices) {
   const ta = voices.find((v) => v.lang?.toLowerCase().startsWith('ta'));
   if (ta) return { state: 'ok', detail: `Tamil voice: ${ta.name}` };
   const en = voices.find((v) => v.lang?.toLowerCase() === 'en-in');
-  if (en) return { state: 'warn', detail: `No Tamil voice on this device (captions shown; Sarvam TTS fallback in Phase 4). English: ${en.name}` };
+  if (en) return { state: 'warn', detail: `No Tamil voice on this device: sentences use Sarvam Tamil voice (online) and captions. English: ${en.name}` };
+  if (voices.length) return { state: 'warn', detail: 'No Tamil or Indian-English voice on this device: sentences use Sarvam voice (online) and captions' };
   return { state: 'bad', detail: 'No Tamil or Indian-English voice on this device' };
 }

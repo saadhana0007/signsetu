@@ -54,6 +54,9 @@ describe('speech choice', () => {
   it('falls back to English when there is no Tamil voice', () => {
     expect(chooseSpeech({ ta: 'தண்ணீர்', en: 'water' }, [en])).toMatchObject({ text: 'water', lang: 'en-IN' });
   });
+  it('speaks English first when the user prefers English', () => {
+    expect(chooseSpeech({ ta: 'தண்ணீர்', en: 'water' }, [en, ta], 'en')).toMatchObject({ text: 'water', lang: 'en-IN' });
+  });
   it('treats ta_IN (Android) the same as ta-IN', () => {
     expect(findVoice([{ lang: 'ta' }, { lang: 'ta_IN' }], 'ta-IN')).toEqual({ lang: 'ta_IN' });
   });
