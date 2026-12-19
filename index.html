@@ -70,6 +70,12 @@
         <p class="cap-source" id="cap-source"></p>
       </section>
 
+      <!-- Context packs: ready phrases for a place; tap one to say it at once -->
+      <section class="packs" aria-label="Ready phrases for this place">
+        <div class="pack-tabs" id="pack-tabs" role="tablist"></div>
+        <ul class="pack-phrases" id="pack-phrases"></ul>
+      </section>
+
       <!-- Two-way mode: the hearing person speaks; the deaf user sees text + sign cards -->
       <section class="listen" id="listen" aria-label="Two-way mode: listen">
         <h2>👂 கேள் · Listen</h2>
@@ -105,7 +111,28 @@
         <ul class="taught-list" id="taught-list"></ul>
       </details>
 
+      <!-- Learning mode: hearing people practise the signs -->
+      <details class="learn" id="learn">
+        <summary>📚 Learn the signs · அடையாளங்களைக் கற்றுக்கொள்</summary>
+        <p class="teach-help">For hearing people: tap a sign (or <b>Random</b>), then make it in front of the camera. The app tells you if it's right.</p>
+        <div class="learn-target" id="learn-target" hidden>
+          <div id="learn-card"></div>
+          <div class="learn-side">
+            <p class="learn-prompt" id="learn-prompt"></p>
+            <p class="learn-score" id="learn-score"></p>
+            <button id="btn-learn-next" type="button">Next sign ▶</button>
+            <button id="btn-learn-stop" type="button" class="secondary">Stop practising</button>
+          </div>
+        </div>
+        <button id="btn-learn-random" type="button">🎲 Random sign</button>
+        <div class="sign-cards learn-grid" id="learn-grid"></div>
+      </details>
+
       <div class="actions">
+        <label class="check">
+          <input type="checkbox" id="sos-enabled" checked />
+          HELP sign starts an SOS alert (simulation)
+        </label>
         <label class="lang-pick">Voice
           <select id="voice-lang">
             <option value="ta">தமிழ் first</option>
@@ -115,6 +142,23 @@
         <button id="btn-recheck" type="button" class="secondary">Recheck connections</button>
       </div>
     </main>
+
+    <!-- SOS: SIMULATION ONLY. Nothing is sent: no SMS, no call, no network request. -->
+    <div class="sos" id="sos" hidden role="alertdialog" aria-modal="true" aria-labelledby="sos-title">
+      <div class="sos-box">
+        <p class="sim-badge">⚠ SIMULATION · no SMS or call is made</p>
+        <h2 id="sos-title"></h2>
+        <p class="sos-loc" id="sos-loc"></p>
+        <div class="sos-result" id="sos-result" hidden>
+          <p>Message that a real version would send to: <b>Emergency contact (demo)</b></p>
+          <pre id="sos-text"></pre>
+        </div>
+        <div class="sos-actions">
+          <button id="sos-cancel" type="button" class="secondary">✕ Cancel · ரத்து</button>
+          <button id="sos-now" type="button" class="danger">Send now (simulated)</button>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

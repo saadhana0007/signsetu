@@ -15,8 +15,13 @@ import { getSentence } from './sentence.js';
 import { createTaughtStore, matchTaught, combine, recordTakes, resolveSign, TEACH } from './teach.js';
 import { matchSigns, getRecognitionClass, listenBrowser, startRecording, transcribeSarvam, pickEngine, FALLBACK_ERRORS, micErrorMessage } from './reverse.js';
 import { makeCard, featuresToHands } from './cards.js';
+import { suggestPhrases, findPack } from './packs.js';
+import { getLocation, buildSosMessage, startCountdown, SOS_COUNTDOWN_S } from './sos.js';
+import { pickNext, checkAttempt, createScore } from './learn.js';
 import vocab from './data/signs.json';
 import signCards from './data/sign-cards.json';
+import packsData from './data/context-packs.json';
+import phraseTable from './data/phrases.json';
 
 render();
 
@@ -171,12 +176,14 @@ function recognise(result, now) {
 
 /** A sign was held for 0.7 s: add it as a chip and say the word once (device voice only: instant). */
 function onConfirmed(label) {
+  if (learnTarget) return onLearnAttempt(label); // practising: check the sign, don't add a chip
   const info = infoFor(label);
   if (!keywords.add(label)) {
     showCaption({ ta: '', en: 'Too many words: tap Speak or Clear' }, '');
     return;
   }
   speak({ ta: info.ta, en: info.en }, voicePref());
+  if (label === 'HELP' && sosEnabled.checked) startSos();
 }
 
 // ---- Keyword chips -> sentence -> speech ----------------------------------
@@ -203,6 +210,7 @@ function renderChips(words) {
     }),
   );
   lastCount = words.length;
+  renderPack(); // signed words move matching pack phrases to the top
   document.getElementById('kw-empty').hidden = words.length > 0;
   btnUndo.disabled = btnClear.disabled = btnSpeak.disabled = words.length === 0;
 }
@@ -245,6 +253,194 @@ async function speakKeywords() {
     btnSpeak.disabled = keywords.words.length === 0;
   }
 }
+
+// ---- Context packs (Phase 7) -----------------------------------------------------
+const packTabs = document.getElementById('pack-tabs');
+const packList = document.getElementById('pack-phrases');
+let currentPack = findPack(packsData.packs, localStorage.getItem('signsetu.pack'));
+
+function renderPackTabs() {
+  packTabs.replaceChildren(
+    ...packsData.packs.map((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(p.id === currentPack.id));
+      b.dataset.pack = p.id;
+      b.append(
+        Object.assign(document.createElement('span'), { className: 'icon', textContent: p.icon }),
+        Object.assign(document.createElement('span'), { lang: 'ta', textContent: p.ta }),
+      );
+      b.title = p.en;
+      b.addEventListener('click', () => {
+        currentPack = p;
+        localStorage.setItem('signsetu.pack', p.id);
+        renderPackTabs();
+        renderPack();
+      });
+      return b;
+    }),
+  );
+}
+
+function renderPack() {
+  const list = suggestPhrases(currentPack, phraseTable, keywords.words);
+  packList.replaceChildren(
+    ...list.map((ph) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (ph.match === 2) b.classList.add('match');
+      b.append(
+        Object.assign(document.createElement('span'), { className: 'ta', lang: 'ta', textContent: ph.ta }),
+        Object.assign(document.createElement('span'), { className: 'en', textContent: ph.en }),
+        Object.assign(document.createElement('span'), { className: 'kw', textContent: ph.keywords.join(' · ') }),
+      );
+      b.addEventListener('click', () => sayPhrase(ph));
+      li.append(b);
+      return li;
+    }),
+  );
+}
+
+/** Tap a ready phrase: show and say it straight away (works offline). */
+async function sayPhrase(ph) {
+  showCaption(ph, `${currentPack.icon} ${currentPack.en} phrase · offline phrase table`);
+  keywords.clear();
+  const spoken = await speakSentence(ph, voicePref());
+  const how = spoken.via === 'device' ? `device ${spoken.lang} voice` : spoken.via === 'sarvam' ? `Sarvam ${spoken.lang} voice` : 'no voice available — read the caption';
+  document.getElementById('cap-source').textContent += ` · ${how}`;
+}
+
+// ---- SOS (Phase 7) — SIMULATION ONLY: nothing is ever sent ---------------------
+const sosEl = document.getElementById('sos');
+const sosTitle = document.getElementById('sos-title');
+const sosLoc = document.getElementById('sos-loc');
+const sosResult = document.getElementById('sos-result');
+const btnSosCancel = document.getElementById('sos-cancel');
+const btnSosNow = document.getElementById('sos-now');
+const sosEnabled = document.getElementById('sos-enabled');
+sosEnabled.checked = localStorage.getItem('signsetu.sos') !== 'off';
+sosEnabled.addEventListener('change', () => localStorage.setItem('signsetu.sos', sosEnabled.checked ? 'on' : 'off'));
+
+let sosCancelCountdown = null;
+let sosLocation = null; // Promise of { location, reason }
+
+function startSos() {
+  if (!sosEl.hidden) return; // already open
+  sosEl.hidden = false;
+  sosResult.hidden = true;
+  btnSosNow.hidden = false;
+  btnSosCancel.textContent = '✕ Cancel · ரத்து';
+  sosLoc.textContent = 'Getting your location…';
+  sosLocation = getLocation()
+    .then((location) => {
+      sosLoc.textContent = `📍 ${location.lat.toFixed(5)}, ${location.lon.toFixed(5)} (±${Math.round(location.accuracy)} m)`;
+      return { location };
+    })
+    .catch((err) => {
+      sosLoc.textContent = `📍 ${err.message}`;
+      return { location: null, reason: err.message };
+    });
+  sosCancelCountdown = startCountdown(
+    SOS_COUNTDOWN_S,
+    (s) => (sosTitle.textContent = `🆘 Help alert in ${s}…`),
+    sendSos,
+  );
+  btnSosCancel.focus();
+}
+
+async function sendSos() {
+  sosCancelCountdown?.();
+  sosCancelCountdown = null;
+  btnSosNow.hidden = true;
+  sosTitle.textContent = '🆘 Help alert (simulated)';
+  const { location, reason } = await sosLocation;
+  document.getElementById('sos-text').textContent = buildSosMessage({ location, reason }).text;
+  sosResult.hidden = false;
+  btnSosCancel.textContent = 'Close · மூடு';
+  // Say it out loud too, so people nearby notice.
+  speakSentence(phraseTable.HELP, voicePref());
+}
+
+function closeSos() {
+  sosCancelCountdown?.();
+  sosCancelCountdown = null;
+  sosEl.hidden = true;
+}
+
+btnSosCancel.addEventListener('click', closeSos);
+btnSosNow.addEventListener('click', sendSos);
+sosEl.addEventListener('keydown', (e) => e.key === 'Escape' && closeSos());
+
+// ---- Learning mode (Phase 7) ----------------------------------------------------
+const learnEl = document.getElementById('learn');
+const learnGrid = document.getElementById('learn-grid');
+const learnTargetEl = document.getElementById('learn-target');
+const learnPrompt = document.getElementById('learn-prompt');
+let learnTarget = null;
+let learnScore = createScore();
+
+function learnableIds() {
+  return allSigns().filter((s) => !s.noSign).map((s) => s.id);
+}
+
+function renderLearnGrid() {
+  learnGrid.replaceChildren(
+    ...learnableIds().map((id) => {
+      const card = makeCard(infoFor(id), cardArt(id));
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.addEventListener('click', () => practise(id));
+      card.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), practise(id)));
+      return card;
+    }),
+  );
+}
+
+function practise(id) {
+  learnTarget = id;
+  confirmer.reset();
+  const info = infoFor(id);
+  document.getElementById('learn-card').replaceChildren(makeCard(info, cardArt(id)));
+  learnPrompt.textContent = `Make the sign for “${info.ta || info.en}” (${id}) in the camera and hold it.`;
+  learnPrompt.className = 'learn-prompt';
+  document.getElementById('learn-score').textContent = learnScore.text;
+  learnTargetEl.hidden = false;
+  learnTargetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (!video.srcObject) learnPrompt.textContent += ' (Start the camera first.)';
+}
+
+function onLearnAttempt(label) {
+  const result = checkAttempt(learnTarget, label);
+  learnScore.record(result);
+  const got = infoFor(label);
+  if (result === 'correct') {
+    learnPrompt.textContent = `✓ சரி! Correct: ${got.ta || got.en}`;
+    speak({ ta: 'சரி', en: 'correct' }, voicePref());
+  } else {
+    learnPrompt.textContent = `That looked like ${got.ta || got.en} (${label}). Compare with the card and try again.`;
+  }
+  learnPrompt.className = `learn-prompt ${result}`;
+  document.getElementById('learn-score').textContent = learnScore.text;
+}
+
+function stopPractising() {
+  learnTarget = null;
+  learnTargetEl.hidden = true;
+  learnScore = createScore();
+}
+
+document.getElementById('btn-learn-random').addEventListener('click', () => practise(pickNext(learnableIds(), learnTarget)));
+document.getElementById('btn-learn-next').addEventListener('click', () => practise(pickNext(learnableIds(), learnTarget)));
+document.getElementById('btn-learn-stop').addEventListener('click', stopPractising);
+learnEl.addEventListener('toggle', () => {
+  if (learnEl.open) renderLearnGrid();
+  else stopPractising(); // closing the panel returns to normal signing
+});
+
+renderPackTabs();
+renderPack();
 
 // ---- Teach a sign (Phase 5) ----------------------------------------------------
 const teachEn = document.getElementById('teach-en');

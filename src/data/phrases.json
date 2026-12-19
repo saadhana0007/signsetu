@@ -1,3 +1,21 @@
 {
-  "ME WATER WANT": { "en": "I need water.", "ta": "எனக்கு தண்ணீர் வேண்டும்." }
+  "ME WATER WANT": { "en": "I need water.", "ta": "எனக்கு தண்ணீர் வேண்டும்." },
+  "ME FOOD WANT": { "en": "I need food.", "ta": "எனக்கு சாப்பாடு வேண்டும்." },
+  "ME DOCTOR WANT": { "en": "I need a doctor.", "ta": "எனக்கு மருத்துவர் வேண்டும்." },
+  "ME MEDICINE WANT": { "en": "I need medicine.", "ta": "எனக்கு மருந்து வேண்டும்." },
+  "ME HELP WANT": { "en": "I need help.", "ta": "எனக்கு உதவி வேண்டும்." },
+  "ME PAIN": { "en": "I am in pain.", "ta": "எனக்கு வலிக்கிறது." },
+  "DOCTOR WHERE": { "en": "Where is the doctor?", "ta": "மருத்துவர் எங்கே?" },
+  "MEDICINE WHERE": { "en": "Where can I get medicine?", "ta": "மருந்து எங்கே கிடைக்கும்?" },
+  "TOILET WHERE": { "en": "Where is the toilet?", "ta": "கழிப்பறை எங்கே?" },
+  "BUS WHERE": { "en": "Where is the bus?", "ta": "பேருந்து எங்கே?" },
+  "BUS HOW_MUCH": { "en": "How much is the bus fare?", "ta": "பேருந்து கட்டணம் எவ்வளவு?" },
+  "HOW_MUCH": { "en": "How much is it?", "ta": "இது எவ்வளவு?" },
+  "FOOD HOW_MUCH": { "en": "How much is the food?", "ta": "சாப்பாடு எவ்வளவு?" },
+  "MEDICINE HOW_MUCH": { "en": "How much is this medicine?", "ta": "இந்த மருந்து எவ்வளவு?" },
+  "NO WANT": { "en": "I don't want it.", "ta": "எனக்கு வேண்டாம்." },
+  "HELP": { "en": "Please help me!", "ta": "தயவுசெய்து எனக்கு உதவுங்கள்!" },
+  "THANK_YOU": { "en": "Thank you.", "ta": "நன்றி." },
+  "YES": { "en": "Yes.", "ta": "ஆம்." },
+  "NO": { "en": "No.", "ta": "இல்லை." }
 }

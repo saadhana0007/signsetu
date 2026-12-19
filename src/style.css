@@ -171,6 +171,51 @@ button:disabled { opacity: 0.45; cursor: default; }
 .kw-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
 button.speak { font-size: 1.15rem; }
 button.speak.busy { opacity: 0.7; }
+/* Context packs */
+.packs { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; }
+.pack-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pack-tabs button { min-height: 56px; padding: 4px; font-size: 0.85rem; background: var(--bg); color: var(--text); display: grid; line-height: 1.2; }
+.pack-tabs button .icon { font-size: 1.3rem; }
+.pack-tabs button[aria-selected='true'] { background: var(--accent); color: #0b0f14; }
+.pack-phrases { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pack-phrases button {
+  width: 100%; min-height: 56px; padding: 8px 12px; text-align: left; display: grid; gap: 2px;
+  background: var(--bg); color: var(--text); font-weight: 400;
+}
+.pack-phrases button.match { outline: 2px solid var(--ok); }
+.pack-phrases .ta { font-weight: 700; font-size: 1.05rem; }
+.pack-phrases .en { color: var(--muted); font-size: 0.85rem; }
+.pack-phrases .kw { color: var(--accent); font-size: 0.7rem; letter-spacing: 0.03em; }
+
+/* Learning mode */
+.learn { background: var(--panel); border-radius: var(--radius); padding: 12px; }
+.learn summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; margin-bottom: 10px; }
+.learn > * + * { margin-top: 10px; }
+#btn-learn-random { width: 100%; }
+.learn-target { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.learn-target[hidden] { display: none; }
+.learn-side { display: grid; gap: 8px; }
+.learn-prompt { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.learn-prompt.correct { color: var(--ok); }
+.learn-prompt.wrong { color: var(--warn); }
+.learn-score { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.learn-grid .sign-card { cursor: pointer; }
+.learn-grid .sign-card:focus-visible { outline: 3px solid var(--accent); }
+
+/* SOS (simulation) */
+.check { display: flex; align-items: center; gap: 10px; color: var(--muted); min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+button.danger { background: var(--bad); color: #fff; }
+.sos { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.8); display: grid; place-items: center; padding: 16px; }
+.sos[hidden] { display: none; }
+.sos-box { width: min(520px, 100%); background: #2a0c0c; border: 3px solid var(--bad); border-radius: var(--radius); padding: 16px; display: grid; gap: 10px; }
+.sim-badge { margin: 0; justify-self: start; background: var(--warn); color: #0b0f14; font-weight: 800; padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; }
+.sos h2 { margin: 0; font-size: 1.5rem; }
+.sos-loc { margin: 0; color: var(--muted); }
+.sos-result p { margin: 0 0 6px; }
+.sos pre { margin: 0; white-space: pre-wrap; word-break: break-word; background: #000; padding: 10px; border-radius: 10px; font-size: 0.85rem; }
+.sos-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
 /* Two-way mode */
 .listen { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; }
 .listen h2 { margin: 0; font-size: 1.1rem; }

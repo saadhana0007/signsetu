@@ -1,0 +1,26 @@
+{
+  "note": "Ready phrase sets for common places. Each phrase is a keyword sequence from signs.json whose sentence is in phrases.json, so it also works offline.",
+  "packs": [
+    {
+      "id": "hospital",
+      "icon": "🏥",
+      "ta": "மருத்துவமனை",
+      "en": "Hospital",
+      "phrases": ["ME DOCTOR WANT", "ME PAIN", "ME MEDICINE WANT", "DOCTOR WHERE", "MEDICINE WHERE", "TOILET WHERE", "ME WATER WANT", "ME HELP WANT", "THANK_YOU"]
+    },
+    {
+      "id": "transport",
+      "icon": "🚌",
+      "ta": "பேருந்து நிலையம் · இ-சேவை",
+      "en": "Bus stand · Station · e-Sevai",
+      "phrases": ["BUS WHERE", "BUS HOW_MUCH", "HOW_MUCH", "TOILET WHERE", "ME WATER WANT", "ME HELP WANT", "YES", "NO", "THANK_YOU"]
+    },
+    {
+      "id": "shop",
+      "icon": "🛒",
+      "ta": "கடை",
+      "en": "Shop",
+      "phrases": ["HOW_MUCH", "FOOD HOW_MUCH", "MEDICINE HOW_MUCH", "ME FOOD WANT", "ME WATER WANT", "NO WANT", "YES", "NO", "THANK_YOU"]
+    }
+  ]
+}
