@@ -274,6 +274,7 @@ function renderPackTabs() {
       b.title = p.en;
       b.addEventListener('click', () => {
         currentPack = p;
+        packExpanded = false;
         localStorage.setItem('signsetu.pack', p.id);
         renderPackTabs();
         renderPack();
@@ -283,10 +284,27 @@ function renderPackTabs() {
   );
 }
 
+const PACK_SHORT = 5; // keep the page short on a phone; "More" shows the rest
+let packExpanded = false;
+
 function renderPack() {
   const list = suggestPhrases(currentPack, phraseTable, keywords.words);
+  const shown = packExpanded ? list : list.slice(0, PACK_SHORT);
+  const more = document.createElement('li');
+  if (list.length > PACK_SHORT) {
+    const b = Object.assign(document.createElement('button'), {
+      type: 'button',
+      className: 'secondary more',
+      textContent: packExpanded ? 'Fewer phrases ▴' : `More phrases (${list.length - PACK_SHORT}) ▾`,
+    });
+    b.addEventListener('click', () => {
+      packExpanded = !packExpanded;
+      renderPack();
+    });
+    more.append(b);
+  }
   packList.replaceChildren(
-    ...list.map((ph) => {
+    ...shown.map((ph) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
@@ -300,6 +318,7 @@ function renderPack() {
       li.append(b);
       return li;
     }),
+    ...(more.firstChild ? [more] : []),
   );
 }
 

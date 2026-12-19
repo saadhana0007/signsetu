@@ -1,6 +1,36 @@
 import { defineConfig, loadEnv } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { VitePWA } from 'vite-plugin-pwa';
 import { devApi } from './scripts/dev-api.js';
+
+// Offline support (PWA). After the first visit, the app, the sign model, the
+// MediaPipe hand model and its WASM runtime are all cached on the phone, so the
+// app opens and recognises signs in airplane mode. /api is never cached:
+// with no network the app uses the offline phrase table instead.
+const pwa = VitePWA({
+  registerType: 'autoUpdate',
+  injectRegister: 'auto',
+  includeAssets: ['favicon.svg'],
+  manifest: {
+    name: 'SignSetu: ISL → தமிழ் / English',
+    short_name: 'SignSetu',
+    description: 'Indian Sign Language to spoken Tamil and English, in the browser.',
+    lang: 'ta',
+    start_url: '/',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#0f1720',
+    theme_color: '#0f1720',
+    icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,css,html,svg,json,bin,wasm,task}'],
+    maximumFileSizeToCacheInBytes: 20 * 1024 * 1024, // the MediaPipe WASM is ~13 MB
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/api\//, /^\/scripts\//],
+    cleanupOutdatedCaches: true,
+  },
+});
 
 export default defineConfig(({ mode }) => {
   // Make .env.local values visible to the dev /api handlers (server side only).
@@ -18,9 +48,9 @@ export default defineConfig(({ mode }) => {
   const ssl = mode !== 'http';
 
   return {
-    plugins: [ssl && basicSsl(), devApi()].filter(Boolean),
+    plugins: [ssl && basicSsl(), devApi(), pwa].filter(Boolean),
     server: ssl ? { host: true } : { host: 'localhost', port: 5180 },
-    preview: { host: true },
+    preview: ssl ? { host: true } : { host: 'localhost', port: 5181 },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.js'],

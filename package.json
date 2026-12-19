@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:http": "vite preview --mode http",
     "test": "vitest run",
     "health": "node --no-warnings scripts/health.mjs",
     "dev:vercel": "vercel dev",

@@ -183,6 +183,7 @@ button.speak.busy { opacity: 0.7; }
   background: var(--bg); color: var(--text); font-weight: 400;
 }
 .pack-phrases button.match { outline: 2px solid var(--ok); }
+.pack-phrases button.more { min-height: 44px; text-align: center; display: block; font-weight: 600; background: transparent; border: 1px dashed var(--todo); }
 .pack-phrases .ta { font-weight: 700; font-size: 1.05rem; }
 .pack-phrases .en { color: var(--muted); font-size: 0.85rem; }
 .pack-phrases .kw { color: var(--accent); font-size: 0.7rem; letter-spacing: 0.03em; }
