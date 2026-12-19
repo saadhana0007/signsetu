@@ -5,6 +5,12 @@ import { devApi } from './scripts/dev-api.js';
 export default defineConfig(({ mode }) => {
   // Make .env.local values visible to the dev /api handlers (server side only).
   // Nothing here is exposed to the browser: only VITE_* vars ever reach client code.
+  // loadEnv lets existing process.env values win, so reset to the original
+  // environment first; otherwise edits to .env are ignored after a restart.
+  globalThis.__signsetuBaseEnv ??= { ...process.env };
+  for (const key of Object.keys(process.env)) {
+    if (!(key in globalThis.__signsetuBaseEnv)) delete process.env[key];
+  }
   Object.assign(process.env, loadEnv(mode, process.cwd(), ''));
 
   // Phones need HTTPS for the camera. `npm run dev:http` (mode "http") is for
