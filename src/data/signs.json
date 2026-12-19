@@ -5,6 +5,17 @@
     { "id": "WATER", "en": "water", "ta": "தண்ணீர்", "islrtc": "" },
     { "id": "WANT", "en": "want", "ta": "வேண்டும்", "islrtc": "" },
     { "id": "HELP", "en": "help", "ta": "உதவி", "islrtc": "" },
+    { "id": "FOOD", "en": "food", "ta": "சாப்பாடு", "islrtc": "" },
+    { "id": "DOCTOR", "en": "doctor", "ta": "மருத்துவர்", "islrtc": "" },
+    { "id": "PAIN", "en": "pain", "ta": "வலி", "islrtc": "" },
+    { "id": "MEDICINE", "en": "medicine", "ta": "மருந்து", "islrtc": "" },
+    { "id": "TOILET", "en": "toilet", "ta": "கழிப்பறை", "islrtc": "" },
+    { "id": "BUS", "en": "bus", "ta": "பேருந்து", "islrtc": "" },
+    { "id": "WHERE", "en": "where", "ta": "எங்கே", "islrtc": "" },
+    { "id": "HOW_MUCH", "en": "how much", "ta": "எவ்வளவு", "islrtc": "" },
+    { "id": "THANK_YOU", "en": "thank you", "ta": "நன்றி", "islrtc": "" },
+    { "id": "YES", "en": "yes", "ta": "ஆம்", "islrtc": "" },
+    { "id": "NO", "en": "no", "ta": "இல்லை", "islrtc": "" },
     { "id": "NONE", "en": "(no sign)", "ta": "", "islrtc": "", "noSign": true }
   ]
 }

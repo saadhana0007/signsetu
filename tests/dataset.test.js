@@ -49,6 +49,15 @@ describe('signs.json', () => {
     ids.forEach((id) => expect(id).toBe(id.toUpperCase()));
     expect(signs.filter((s) => s.noSign)).toHaveLength(1);
   });
+  it('has the 15 core signs plus the no-sign class, each with English and Tamil', () => {
+    const core = signs.filter((s) => !s.noSign);
+    expect(core).toHaveLength(15);
+    core.forEach((s) => {
+      expect(s.en).toBeTruthy();
+      expect(s.ta).toMatch(/[\u0B80-\u0BFF]/);
+      expect(s.id).not.toMatch(/\s/); // ids are joined with spaces in phrase keys
+    });
+  });
   it('covers every keyword used in the phrase table', () => {
     const phrases = JSON.parse(readFileSync('src/data/phrases.json', 'utf8'));
     const ids = new Set(signs.map((s) => s.id));
