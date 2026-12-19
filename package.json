@@ -1,0 +1,28 @@
+{
+  "name": "signsetu",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "health": "node --no-warnings scripts/health.mjs",
+    "dev:vercel": "vercel dev",
+    "dev:http": "vite --mode http"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "vercel": "^69.5.1",
+    "vite": "^8.4.3",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "@tensorflow-models/knn-classifier": "^1.2.6",
+    "@tensorflow/tfjs": "^4.22.0"
+  }
+}
