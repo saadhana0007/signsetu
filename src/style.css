@@ -171,6 +171,39 @@ button:disabled { opacity: 0.45; cursor: default; }
 .kw-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
 button.speak { font-size: 1.15rem; }
 button.speak.busy { opacity: 0.7; }
+/* Teach a sign */
+.teach { background: var(--panel); border-radius: var(--radius); padding: 12px; }
+.teach summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.teach-help { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+.field { display: grid; gap: 4px; color: var(--muted); font-size: 0.9rem; }
+.field input {
+  min-height: 48px; font: inherit; font-size: 1.05rem; color: var(--text);
+  background: var(--bg); border: 1px solid var(--todo); border-radius: var(--radius); padding: 0 12px;
+}
+.field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+#btn-teach { width: 100%; }
+.teach[open] summary { margin-bottom: 10px; }
+.teach .field, .teach button, .teach p, .teach ul { margin-bottom: 10px; }
+.teach-status { margin: 0; min-height: 1.2em; font-size: 0.9rem; }
+.teach-status.ok { color: var(--ok); }
+.teach-status.bad { color: var(--bad); }
+.taught-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.taught-list li {
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px;
+  background: var(--bg); border-radius: var(--radius);
+}
+.taught-list .name { flex: 1; display: grid; line-height: 1.2; }
+.taught-list .name small { color: var(--muted); }
+.taught-list button { min-height: 40px; min-width: 44px; padding: 0 10px; font-size: 0.9rem; }
+.teach-prompt {
+  position: absolute; inset: auto 12px 12px 12px; padding: 12px 14px; border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.78); display: grid; gap: 6px; text-align: center; z-index: 3;
+}
+.teach-prompt strong { font-size: 1.4rem; color: var(--accent); }
+.teach-prompt.recording strong { color: var(--ok); }
+.teach-bar { height: 6px; background: var(--todo); border-radius: 3px; overflow: hidden; }
+.teach-bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width 0.1s linear; }
+
 .lang-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); }
 .lang-pick select {
   min-height: 44px; flex: 1; font: inherit; color: var(--text);

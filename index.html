@@ -39,6 +39,12 @@
           </svg>
           <div class="hold-text"><span id="hold-ta" lang="ta"></span><span id="hold-en"></span></div>
         </div>
+        <!-- Teach-a-sign prompt: shown on top of the camera while recording takes -->
+        <div class="teach-prompt" id="teach-prompt" hidden aria-live="assertive">
+          <strong id="teach-take"></strong>
+          <span id="teach-msg"></span>
+          <div class="teach-bar"><i id="teach-bar"></i></div>
+        </div>
         <div class="stage-note" id="stage-note">
           <p>SignSetu needs your camera to see your hands.<br />Video stays on this device and is never uploaded.</p>
           <button id="btn-camera" type="button">Start camera</button>
@@ -63,6 +69,25 @@
         <p class="cap-en" id="cap-en" lang="en">—</p>
         <p class="cap-source" id="cap-source"></p>
       </section>
+
+      <!-- Teach a sign: 5 takes, works at once, saved on this device -->
+      <details class="teach" id="teach">
+        <summary>✋ Teach a new sign · புதிய அடையாளம் கற்றுக்கொடு</summary>
+        <p class="teach-help">
+          Type a name, tap <b>Teach</b>, then hold the sign each time you are asked (5 times, about 12 seconds).
+          It works straight away and is saved on this device only.
+          Using a core sign's name (e.g. <i>water</i>) adds <b>your own way</b> of signing it.
+        </p>
+        <label class="field">Name (English)
+          <input id="teach-en" maxlength="24" autocomplete="off" autocapitalize="off" placeholder="e.g. coffee" />
+        </label>
+        <label class="field">Tamil word
+          <input id="teach-ta" lang="ta" maxlength="40" autocomplete="off" placeholder="எ.கா. காபி" />
+        </label>
+        <button id="btn-teach" type="button">Teach (5 takes)</button>
+        <p class="teach-status" id="teach-status" aria-live="polite"></p>
+        <ul class="taught-list" id="taught-list"></ul>
+      </details>
 
       <div class="actions">
         <label class="lang-pick">Voice

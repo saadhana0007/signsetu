@@ -12,20 +12,31 @@ import { createConfirmer } from './confirm.js';
 import { speak, speakSentence } from './speech.js';
 import { createKeywordBuffer } from './keywords.js';
 import { getSentence } from './sentence.js';
+import { createTaughtStore, matchTaught, combine, recordTakes, resolveSign, TEACH } from './teach.js';
 import vocab from './data/signs.json';
 
 render();
 
-// ---- Sign model ------------------------------------------------------------
-const signInfo = Object.fromEntries(vocab.signs.map((s) => [s.id, s]));
+// ---- Sign model (15 core signs) + taught signs (Phase 5) -------------------
+const coreInfo = Object.fromEntries(vocab.signs.map((s) => [s.id, s]));
+const taught = createTaughtStore();
+/** English + Tamil for any label: core sign first, then taught sign. */
+const infoFor = (label) => coreInfo[label] || taught.info(label) || { id: label, en: label.toLowerCase(), ta: '' };
+const allSigns = () => [...vocab.signs, ...taught.signs.filter((s) => !coreInfo[s.id])];
+
 let classifier = null;
 const confirmer = createConfirmer();
+function updateModelChip() {
+  if (!classifier) return;
+  const n = taught.signs.length;
+  setStatus('model', 'ok', `${classifier.labels.length - 1} signs + no-sign${n ? ` · ${n} taught` : ''}`);
+}
 setStatus('model', 'todo', 'loading…');
 loadClassifier()
   .then((c) => {
     classifier = c;
     confirmer.config.noSign = c.noSign;
-    setStatus('model', 'ok', `${c.labels.length - 1} signs + no-sign`);
+    updateModelChip();
   })
   .catch((err) => {
     console.error(err);
@@ -114,12 +125,23 @@ const holdFill = document.getElementById('hold-fill');
 const liveSign = document.getElementById('live-sign');
 const RING = 276.5;
 
+let latestFeatures = null; // newest hand vector (null = no hand), read by teach mode
+let teaching = false;
+
 function recognise(result, now) {
+  latestFeatures = result.landmarks.length
+    ? normaliseFrame(handsFromResult(result), video.videoWidth / video.videoHeight)
+    : null;
+  if (teaching) {
+    holdEl.hidden = true; // recording takes: nothing is confirmed meanwhile
+    return;
+  }
   if (!classifier) return;
   let prediction = null;
-  if (result.landmarks.length) {
-    const features = normaliseFrame(handsFromResult(result), video.videoWidth / video.videoHeight);
-    prediction = classify(classifier, features);
+  if (latestFeatures) {
+    const nn = classify(classifier, latestFeatures);
+    const knn = taught.all.length ? matchTaught(taught.all, latestFeatures) : null;
+    prediction = combine(nn, knn, { threshold: confirmer.config.threshold, noSign: classifier.noSign });
   }
   // Testing aid: what the model sees right now ("?" = rejected as an unknown hand shape).
   liveSign.textContent = !prediction
@@ -128,11 +150,11 @@ function recognise(result, now) {
       ? `no sign (${prediction.raw}?)`
       : prediction.label === classifier.noSign
         ? 'no sign'
-        : `${prediction.label} ${(prediction.confidence * 100).toFixed(0)}%`;
+        : `${prediction.label}${prediction.from === 'taught' ? ' (taught)' : ''} ${(prediction.confidence * 100).toFixed(0)}%`;
 
   const state = confirmer.update(prediction, now);
   if (state.label) {
-    const info = signInfo[state.label] || {};
+    const info = infoFor(state.label);
     holdEl.hidden = false;
     holdEl.classList.toggle('done', state.progress >= 1);
     holdFill.style.strokeDashoffset = String(RING * (1 - state.progress));
@@ -146,7 +168,7 @@ function recognise(result, now) {
 
 /** A sign was held for 0.7 s: add it as a chip and say the word once (device voice only: instant). */
 function onConfirmed(label) {
-  const info = signInfo[label] || { en: label, ta: '' };
+  const info = infoFor(label);
   if (!keywords.add(label)) {
     showCaption({ ta: '', en: 'Too many words: tap Speak or Clear' }, '');
     return;
@@ -168,7 +190,7 @@ let lastCount = 0;
 function renderChips(words) {
   chipsEl.replaceChildren(
     ...words.map((w, i) => {
-      const info = signInfo[w] || {};
+      const info = infoFor(w);
       const li = document.createElement('li');
       li.className = 'kw-chip' + (i === words.length - 1 && words.length > lastCount ? ' new' : '');
       const ta = Object.assign(document.createElement('span'), { className: 'ta', lang: 'ta', textContent: info.ta || w });
@@ -207,7 +229,7 @@ async function speakKeywords() {
   btnSpeak.classList.add('busy');
   btnSpeak.textContent = '… யோசிக்கிறது';
   try {
-    const sentence = await getSentence(words);
+    const sentence = await getSentence(words, { signs: allSigns() });
     const where = `${words.join(' · ')} → ${SOURCE_LABEL[sentence.source] || sentence.source}${sentence.cached ? ' (cached)' : ''}`;
     showCaption(sentence, where);
     const spoken = await speakSentence(sentence, voicePref());
@@ -221,9 +243,127 @@ async function speakKeywords() {
   }
 }
 
+// ---- Teach a sign (Phase 5) ----------------------------------------------------
+const teachEn = document.getElementById('teach-en');
+const teachTa = document.getElementById('teach-ta');
+const btnTeach = document.getElementById('btn-teach');
+const teachStatus = document.getElementById('teach-status');
+const taughtList = document.getElementById('taught-list');
+const teachPrompt = document.getElementById('teach-prompt');
+
+function setTeachStatus(text, kind = '') {
+  teachStatus.textContent = text;
+  teachStatus.className = `teach-status ${kind}`;
+}
+
+function renderTaught() {
+  taughtList.replaceChildren(
+    ...taught.signs.map((s) => {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.className = 'name';
+      const title = Object.assign(document.createElement('span'), { lang: 'ta', textContent: `${s.ta || s.en} · ${s.id}` });
+      const sub = Object.assign(document.createElement('small'), {
+        textContent: `${s.variant ? 'your own way of a core sign' : 'new sign'} · ${s.count} examples`,
+      });
+      name.append(title, sub);
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '✕' });
+      del.setAttribute('aria-label', `Delete taught sign ${s.id}`);
+      del.addEventListener('click', () => {
+        if (!confirm(`Delete the taught sign "${s.id}" from this device?`)) return;
+        taught.remove(s.id);
+        renderTaught();
+        updateModelChip();
+        setTeachStatus(`Deleted ${s.id}.`);
+      });
+      li.append(name, del);
+      return li;
+    }),
+  );
+}
+
+/** Show the take-by-take prompt on top of the camera. */
+function showTeachProgress({ take, of, phase, frames }) {
+  teachPrompt.hidden = false;
+  teachPrompt.classList.toggle('recording', phase === 'recording');
+  document.getElementById('teach-take').textContent =
+    phase === 'ready' ? `Take ${take} of ${of}: get ready` : phase === 'recording' ? `Take ${take} of ${of}: hold it!` : 'Done ✓';
+  document.getElementById('teach-msg').textContent =
+    phase === 'ready' ? 'Lower your hand, then make the sign' : phase === 'recording' ? 'Keep the sign steady' : '';
+  const done = (take - 1) * TEACH.framesPerTake + (phase === 'ready' ? 0 : frames);
+  document.getElementById('teach-bar').style.width = `${(100 * done) / (of * TEACH.framesPerTake)}%`;
+}
+
+async function teachSign() {
+  let sign;
+  try {
+    sign = resolveSign({ en: teachEn.value, ta: teachTa.value }, vocab.signs);
+  } catch (err) {
+    setTeachStatus(err.message, 'bad');
+    teachEn.focus();
+    return;
+  }
+  if (!video.srcObject) {
+    setTeachStatus('Start the camera first (button on the camera view).', 'bad');
+    return;
+  }
+  teaching = true;
+  btnTeach.disabled = true;
+  confirmer.reset();
+  setTeachStatus(`Teaching ${sign.id}… watch the camera view.`);
+  stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const started = performance.now();
+  try {
+    const samples = await recordTakes(() => latestFeatures, { onProgress: showTeachProgress });
+    const saved = taught.add(sign, samples);
+    renderTaught();
+    updateModelChip();
+    const secs = ((performance.now() - started) / 1000).toFixed(0);
+    setTeachStatus(
+      `✓ ${sign.id} learned in ${secs} s${sign.variant ? ' (your own way of this core sign)' : ''}. Try it now!` +
+        (saved ? '' : ' (Storage is full: it will be forgotten on reload.)'),
+      'ok',
+    );
+    teachEn.value = '';
+    teachTa.value = '';
+  } catch (err) {
+    setTeachStatus(err.message, 'bad');
+  } finally {
+    teaching = false;
+    btnTeach.disabled = false;
+    setTimeout(() => (teachPrompt.hidden = true), 800);
+  }
+}
+
+btnTeach.addEventListener('click', teachSign);
+teachEn.addEventListener('input', () => {
+  // Typing a core sign's name: show its Tamil word, so the user sees it's a variant.
+  const id = teachEn.value.trim() && (() => { try { return resolveSign({ en: teachEn.value }, vocab.signs); } catch { return null; } })();
+  if (id?.variant) {
+    teachTa.value = id.ta;
+    setTeachStatus(`"${id.id}" is a core sign: this will add your own way of signing it.`);
+  } else if (teachStatus.textContent.includes('is a core sign')) {
+    setTeachStatus('');
+  }
+});
+renderTaught();
+
 // Dev-only testing hook (stripped from production builds): in the browser console,
 // signsetu.sign('ME') acts exactly as if ME had been held for 0.7 s.
-if (import.meta.env.DEV) window.signsetu = { sign: onConfirmed, keywords };
+if (import.meta.env.DEV) {
+  window.signsetu = {
+    sign: onConfirmed,
+    keywords,
+    taught,
+    // Feed a fake hand vector to the recogniser/teacher (no camera needed).
+    setFeatures: (f) => (latestFeatures = f),
+    recognise: (f) => {
+      const nn = classify(classifier, f);
+      const knn = taught.all.length ? matchTaught(taught.all, f) : null;
+      return combine(nn, knn, { threshold: confirmer.config.threshold, noSign: classifier.noSign });
+    },
+  };
+}
 
 btnUndo.addEventListener('click', () => keywords.undo());
 btnClear.addEventListener('click', () => keywords.clear());

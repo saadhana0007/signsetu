@@ -50,6 +50,7 @@ export async function getSentence(keywords, deps = {}) {
     online = typeof navigator === 'undefined' || navigator.onLine !== false,
     table = phrases,
     useStorage = typeof localStorage !== 'undefined',
+    signs = vocab.signs, // core + taught signs, for the words-only fallback
   } = deps;
   const key = phraseKey(keywords);
 
@@ -81,7 +82,7 @@ export async function getSentence(keywords, deps = {}) {
 
   const hit = lookupPhrase(table, keywords);
   if (hit) return { ...hit, source: 'phrase-table' };
-  return wordsFallback(keywords);
+  return wordsFallback(keywords, signs);
 }
 
 /** For tests. */
