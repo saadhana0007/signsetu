@@ -13,7 +13,10 @@ import { speak, speakSentence } from './speech.js';
 import { createKeywordBuffer } from './keywords.js';
 import { getSentence } from './sentence.js';
 import { createTaughtStore, matchTaught, combine, recordTakes, resolveSign, TEACH } from './teach.js';
+import { matchSigns, getRecognitionClass, listenBrowser, startRecording, transcribeSarvam, pickEngine, FALLBACK_ERRORS, micErrorMessage } from './reverse.js';
+import { makeCard, featuresToHands } from './cards.js';
 import vocab from './data/signs.json';
+import signCards from './data/sign-cards.json';
 
 render();
 
@@ -348,12 +351,136 @@ teachEn.addEventListener('input', () => {
 });
 renderTaught();
 
+// ---- Two-way mode (Phase 6): speech -> text + sign cards ---------------------
+const listenLang = document.getElementById('listen-lang');
+const btnMic = document.getElementById('btn-mic');
+const listenStatus = document.getElementById('listen-status');
+const heardEl = document.getElementById('heard');
+const cardsEl = document.getElementById('sign-cards');
+const MIC_LABEL = '🎤 Tap and speak';
+
+const hasRecognition = Boolean(getRecognitionClass());
+const hasRecorder = typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
+let browserFailed = sessionStorage.getItem('signsetu.sttFallback') === '1';
+let recording = null; // Sarvam mode: the active recording
+let listening = false;
+
+function setListenStatus(text, bad = false) {
+  listenStatus.textContent = text;
+  listenStatus.classList.toggle('bad', bad);
+}
+
+/** Art for a card: our recorded skeleton / photo for core signs, an example for taught signs. */
+function cardArt(id) {
+  if (signCards.cards[id]) return signCards.cards[id];
+  const t = taught.all.find((s) => s.id === id);
+  return t ? { hands: featuresToHands(t.samples[Math.floor(t.samples.length / 2)]) } : {};
+}
+
+/** Show what was heard and its sign cards. */
+function showHeard(text) {
+  heardEl.classList.remove('partial');
+  heardEl.textContent = text || '';
+  const matches = matchSigns(text, allSigns());
+  cardsEl.replaceChildren(...matches.map((m) => makeCard(infoFor(m.id), cardArt(m.id))));
+  if (text && !matches.length) {
+    cardsEl.append(Object.assign(document.createElement('p'), { className: 'no-cards', textContent: 'No sign card for these words yet: read the text above.' }));
+  }
+  return matches;
+}
+
+function micIdle() {
+  listening = false;
+  btnMic.classList.remove('live');
+  btnMic.disabled = false;
+  btnMic.textContent = MIC_LABEL;
+}
+
+async function onMic() {
+  const lang = listenLang.value;
+  if (navigator.onLine === false) return setListenStatus(micErrorMessage('offline'), true);
+
+  // Sarvam mode, second tap: stop and transcribe.
+  if (recording) {
+    const rec = recording;
+    recording = null;
+    btnMic.disabled = true;
+    btnMic.textContent = '… கேட்கிறது';
+    setListenStatus('Understanding speech (Sarvam)…');
+    try {
+      const text = await transcribeSarvam(await rec.stop(), lang);
+      const m = showHeard(text);
+      setListenStatus(text ? `Heard via Sarvam · ${m.length} sign card${m.length === 1 ? '' : 's'}` : 'Nothing heard. Tap and try again.', !text);
+    } catch (err) {
+      setListenStatus(err.message, true);
+    } finally {
+      micIdle();
+    }
+    return;
+  }
+  if (listening) return; // browser mode stops by itself when the speaker pauses
+
+  const engine = pickEngine({ hasRecognition, hasRecorder, browserFailed });
+  if (!engine) return setListenStatus('This browser cannot use the microphone for speech. Try Chrome.', true);
+  listening = true;
+  btnMic.classList.add('live');
+
+  if (engine === 'sarvam') {
+    try {
+      recording = await startRecording({ maxMs: 15000, onAutoStop: () => recording && onMic() });
+      btnMic.textContent = '⏹ Tap when done';
+      setListenStatus('Listening (Sarvam)… tap again when the speaker has finished (max 15 s).');
+    } catch (err) {
+      recording = null;
+      setListenStatus(micErrorMessage(err.name), true);
+      micIdle();
+    }
+    return;
+  }
+
+  btnMic.textContent = '🔴 Listening…';
+  setListenStatus('Listening… speak now.');
+  try {
+    const text = await listenBrowser({
+      lang,
+      onPartial: (t) => {
+        heardEl.textContent = t;
+        heardEl.classList.add('partial');
+      },
+    });
+    const m = showHeard(text);
+    setListenStatus(text ? `Heard via browser · ${m.length} sign card${m.length === 1 ? '' : 's'}` : 'Nothing heard. Tap and try again.', !text);
+  } catch (err) {
+    if (FALLBACK_ERRORS.has(err.code) && hasRecorder) {
+      // This browser's recogniser can't work here: use Sarvam from now on.
+      browserFailed = true;
+      sessionStorage.setItem('signsetu.sttFallback', '1');
+      setListenStatus(`Browser speech recognition unavailable (${err.code}): switched to Sarvam. Tap the mic again.`, true);
+    } else {
+      setListenStatus(err.message, true);
+    }
+  } finally {
+    micIdle();
+  }
+}
+
+btnMic.addEventListener('click', onMic);
+listenLang.addEventListener('change', () => localStorage.setItem('signsetu.listenLang', listenLang.value));
+listenLang.value = localStorage.getItem('signsetu.listenLang') || 'ta-IN';
+if (!hasRecognition && !hasRecorder) {
+  btnMic.disabled = true;
+  setListenStatus('This browser has no speech recognition or microphone recording. Two-way mode needs Chrome, Edge or Safari.', true);
+} else if (!hasRecognition || browserFailed) {
+  setListenStatus('Using Sarvam speech-to-text (online): tap to start, tap again to stop.');
+}
+
 // Dev-only testing hook (stripped from production builds): in the browser console,
 // signsetu.sign('ME') acts exactly as if ME had been held for 0.7 s.
 if (import.meta.env.DEV) {
   window.signsetu = {
     sign: onConfirmed,
     keywords,
+    heard: showHeard, // signsetu.heard('தண்ணீர்') = as if the other person said it
     taught,
     // Feed a fake hand vector to the recogniser/teacher (no camera needed).
     setFeatures: (f) => (latestFeatures = f),

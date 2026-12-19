@@ -171,6 +171,32 @@ button:disabled { opacity: 0.45; cursor: default; }
 .kw-actions { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
 button.speak { font-size: 1.15rem; }
 button.speak.busy { opacity: 0.7; }
+/* Two-way mode */
+.listen { background: var(--panel); border-radius: var(--radius); padding: 12px; display: grid; gap: 10px; }
+.listen h2 { margin: 0; font-size: 1.1rem; }
+.listen-help { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.listen-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.listen-controls select {
+  min-height: 52px; font: inherit; font-size: 1.05rem; color: var(--text);
+  background: var(--bg); border: 1px solid var(--todo); border-radius: var(--radius); padding: 0 10px;
+}
+button.mic.live { background: var(--bad); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 92, 92, 0.35); } }
+.listen-status { margin: 0; min-height: 1.2em; font-size: 0.85rem; color: var(--muted); }
+.listen-status.bad { color: var(--bad); }
+.heard { margin: 0; font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 700; line-height: 1.3; }
+.heard:empty { display: none; }
+.heard.partial { color: var(--muted); }
+.sign-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.sign-cards:empty { display: none; }
+.sign-card { margin: 0; background: #000; border-radius: var(--radius); padding: 8px; display: grid; gap: 6px; text-align: center; }
+.sign-card canvas, .sign-card img { width: 100%; height: auto; aspect-ratio: 11 / 9; object-fit: contain; border-radius: 10px; }
+.sign-card .no-art { aspect-ratio: 11 / 9; display: grid; place-items: center; font-size: 3rem; }
+.sign-card figcaption { display: grid; line-height: 1.2; }
+.sign-card .ta { font-weight: 700; font-size: 1.15rem; }
+.sign-card .en { color: var(--accent); font-size: 0.8rem; }
+.no-cards { margin: 0; color: var(--muted); font-size: 0.9rem; grid-column: 1 / -1; }
+
 /* Teach a sign */
 .teach { background: var(--panel); border-radius: var(--radius); padding: 12px; }
 .teach summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }

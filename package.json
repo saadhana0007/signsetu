@@ -15,7 +15,8 @@
     "predev": "node scripts/copy-wasm.mjs",
     "predev:http": "node scripts/copy-wasm.mjs",
     "prebuild": "node scripts/copy-wasm.mjs",
-    "train": "node --no-warnings scripts/train.mjs"
+    "train": "node --no-warnings scripts/train.mjs",
+    "cards": "node --no-warnings scripts/make-cards.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "^2.3.0",

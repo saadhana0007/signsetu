@@ -70,6 +70,22 @@
         <p class="cap-source" id="cap-source"></p>
       </section>
 
+      <!-- Two-way mode: the hearing person speaks; the deaf user sees text + sign cards -->
+      <section class="listen" id="listen" aria-label="Two-way mode: listen">
+        <h2>👂 கேள் · Listen</h2>
+        <p class="listen-help">The hearing person taps the mic and speaks. Their words appear here as text and sign cards.</p>
+        <div class="listen-controls">
+          <select id="listen-lang" aria-label="Language the other person speaks">
+            <option value="ta-IN">தமிழ்</option>
+            <option value="en-IN">English</option>
+          </select>
+          <button id="btn-mic" type="button" class="mic">🎤 Tap and speak</button>
+        </div>
+        <p class="listen-status" id="listen-status" aria-live="polite"></p>
+        <p class="heard" id="heard" aria-live="polite"></p>
+        <div class="sign-cards" id="sign-cards"></div>
+      </section>
+
       <!-- Teach a sign: 5 takes, works at once, saved on this device -->
       <details class="teach" id="teach">
         <summary>✋ Teach a new sign · புதிய அடையாளம் கற்றுக்கொடு</summary>
