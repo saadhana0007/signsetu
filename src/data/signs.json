@@ -1,0 +1,10 @@
+{
+  "note": "The 15 core ISL signs. Check each one in the ISLRTC dictionary and put the reference in 'islrtc'. NONE is the 'no sign' class: record random hand positions for it.",
+  "signs": [
+    { "id": "ME", "en": "me", "ta": "நான்", "islrtc": "" },
+    { "id": "WATER", "en": "water", "ta": "தண்ணீர்", "islrtc": "" },
+    { "id": "WANT", "en": "want", "ta": "வேண்டும்", "islrtc": "" },
+    { "id": "HELP", "en": "help", "ta": "உதவி", "islrtc": "" },
+    { "id": "NONE", "en": "(no sign)", "ta": "", "islrtc": "", "noSign": true }
+  ]
+}

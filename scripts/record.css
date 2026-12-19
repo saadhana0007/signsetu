@@ -1,0 +1,46 @@
+/* Extra styles for the recording tool only. */
+.record-page main { gap: 14px; }
+.panel { background: var(--panel); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; }
+.panel h2 { margin: 0; font-size: 1.1rem; }
+.panel label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+.panel input[type='text'], .panel input[type='number'], .panel select {
+  min-height: 48px;
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--todo);
+  background: #0b0f14;
+  color: var(--text);
+}
+.hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.progress { height: 10px; background: #0b0f14; border-radius: 999px; overflow: hidden; }
+#progress-bar { height: 100%; width: 0; background: var(--ok); transition: width 0.1s linear; }
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 6rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-shadow: 0 0 20px #000;
+}
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label.button {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--text);
+  background: #0b0f14;
+  cursor: pointer;
+}
+button.danger { background: var(--bad); color: #0b0f14; }
+.table-wrap { overflow-x: auto; }
+#counts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#counts th, #counts td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #263445; }
+#counts th:first-child, #counts td:first-child { text-align: left; }
+#counts td.done { color: var(--ok); font-weight: 700; }

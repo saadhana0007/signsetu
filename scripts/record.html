@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SignSetu · Record signs</title>
+  </head>
+  <body class="record-page">
+    <header class="topbar">
+      <h1>Record signs</h1>
+      <p class="tagline">Only hand landmark numbers are saved, never video.</p>
+    </header>
+
+    <main>
+      <section class="stage" id="stage" aria-label="Camera">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hud" id="hud" hidden><span id="fps">0 FPS</span> · <span id="hand-count">0 hands</span></div>
+        <div class="countdown" id="countdown" hidden></div>
+        <div class="stage-note" id="stage-note">
+          <p>Loading hand model…</p>
+          <button id="btn-camera" type="button" disabled>Start camera</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <label>Your name <input id="person" type="text" autocomplete="off" placeholder="e.g. Saadhana" /></label>
+        <label>Sign <select id="sign"></select></label>
+        <label>Samples per recording <input id="batch" type="number" min="5" max="200" value="40" /></label>
+        <p class="hint" id="sign-hint"></p>
+        <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+        <p class="hint" id="record-status">Hold the sign in front of the camera. A sample is saved every 0.1 s while a hand is visible. Move it slightly between samples.</p>
+        <button id="btn-record" type="button" disabled>Record 40 samples</button>
+      </section>
+
+      <section class="panel">
+        <h2>Dataset <span class="hint" id="total"></span></h2>
+        <div class="table-wrap"><table id="counts"></table></div>
+        <div class="row">
+          <button id="btn-export" type="button">Download dataset.json</button>
+          <label class="button secondary">Import / merge file<input id="import" type="file" accept=".json,application/json" hidden /></label>
+        </div>
+        <div class="row">
+          <button id="btn-undo" type="button" class="secondary">Undo last recording</button>
+          <button id="btn-clear" type="button" class="danger">Clear all</button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./record.js"></script>
+  </body>
+</html>
