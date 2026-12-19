@@ -4,11 +4,15 @@
 import { readFileSync, existsSync } from 'node:fs';
 
 function envLocal(name) {
-  if (!existsSync('.env.local')) return undefined;
-  const line = readFileSync('.env.local', 'utf8')
-    .split(/\r?\n/)
-    .find((l) => l.startsWith(name + '='));
-  return line?.slice(name.length + 1).trim() || undefined;
+  for (const file of ['.env.local', '.env']) {
+    if (!existsSync(file)) continue;
+    const line = readFileSync(file, 'utf8')
+      .split(/\r?\n/)
+      .find((l) => l.startsWith(name + '='));
+    const value = line?.slice(name.length + 1).trim();
+    if (value) return value;
+  }
+  return undefined;
 }
 
 const targets = process.argv.slice(2);
