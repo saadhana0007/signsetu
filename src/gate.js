@@ -28,7 +28,17 @@ function quantile(sorted, q) {
 // can't pass the 0.7 s hold.
 export const GATE_MARGIN = 2.0;
 
-export function buildGate(items, { quantileQ = 0.98, margin = GATE_MARGIN, minRadius = 0.15 } = {}) {
+/**
+ * neighbourFraction: a sign recorded very steadily gets a tiny radius from its own
+ * spread alone, so a slightly different hand angle is rejected (this broke HELP).
+ * The radius may therefore also grow to this fraction of the distance to the
+ * nearest average of a DIFFERENT sign: never more than halfway, so signs don't overlap.
+ */
+// 0.5 chosen by experiment: hands tilted 15° accepted 53% -> 69% (HELP 0% -> 46%),
+// with no extra wrong signs, random hands or recorded no-sign hands accepted.
+export const GATE_NEIGHBOUR_FRACTION = 0.5;
+
+export function buildGate(items, { quantileQ = 0.98, margin = GATE_MARGIN, minRadius = 0.15, neighbourFraction = GATE_NEIGHBOUR_FRACTION } = {}) {
   const groups = new Map();
   for (const it of items) {
     const key = `${it.label}\u0000${it.group}`;
@@ -39,13 +49,28 @@ export function buildGate(items, { quantileQ = 0.98, margin = GATE_MARGIN, minRa
   for (const { label, rows } of groups.values()) {
     const c = rows[0].map((_, i) => rows.reduce((t, r) => t + r[i], 0) / rows.length);
     const spread = rows.map((r) => dist(r, c)).sort((a, b) => a - b);
-    centroids.push({
-      label,
-      c: c.map((v) => Math.round(v * 1e4) / 1e4),
-      r: Math.round(Math.max(minRadius, quantile(spread, quantileQ) * margin) * 1e4) / 1e4,
-    });
+    centroids.push({ label, c, r: Math.max(minRadius, quantile(spread, quantileQ) * margin) });
   }
-  return { version: 1, quantile: quantileQ, margin, centroids };
+  // Let steadily-recorded signs grow towards (never past) their nearest different sign.
+  if (neighbourFraction > 0) {
+    for (const k of centroids) {
+      let nearest = Infinity;
+      for (const o of centroids) if (o.label !== k.label) nearest = Math.min(nearest, dist(k.c, o.c));
+      if (Number.isFinite(nearest)) k.r = Math.max(k.r, nearest * Math.min(neighbourFraction, 0.5));
+    }
+  }
+  for (const k of centroids) {
+    k.c = k.c.map((v) => Math.round(v * 1e4) / 1e4);
+    k.r = Math.round(k.r * 1e4) / 1e4;
+  }
+  return { version: 1, quantile: quantileQ, margin, neighbourFraction, centroids };
+}
+
+/** Distance from this hand to the nearest average hand of the sign (Infinity if unknown). */
+export function gateDistance(gate, label, features) {
+  let best = Infinity;
+  for (const k of gate.centroids) if (k.label === label) best = Math.min(best, dist(features, k.c));
+  return best;
 }
 
 /** How close is this hand to the predicted sign? ratio <= 1 means "looks like it". */

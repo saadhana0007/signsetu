@@ -60,7 +60,7 @@ On the **demo phone** (and a backup laptop):
 - **Recognising a sign:** about 0.2 ms per prediction on the phone/laptop CPU; the hold-to-confirm is 0.7 s.
 - **Random hand shapes:** 0 of 500 accepted as a sign (with our "unknown hand" check; 218 of 500 without it).
 - **Accuracy:** for a person the model has *never seen*, 71–80% of frames classified correctly. That's why teach-a-sign exists. (Don't quote the 100% random-split figure: it is inflated.)
-- **Teach a sign:** about 10 seconds; 0 of 1,360 core-sign frames were taken over by a taught sign.
+- **Teach a sign:** about 10 seconds; a taught sign re-signed with the hand tilted 15° is still recognised (100% in our test), and 0 of 1,280 core-sign frames were taken over by a taught sign.
 - **Sentence:** 0.4–0.9 s with Gemini; offline phrase table instantly (19 sentences).
 - **Two-way:** Sarvam speech-to-text 0.15–0.4 s; the language is always sent (auto-detect heard Tamil "தண்ணீர்" as Telugu).
 - **Offline:** after one online visit, the app and both models (about 22 MB) are cached on the phone.

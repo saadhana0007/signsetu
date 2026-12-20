@@ -18,10 +18,12 @@ export const TEACH = {
   readyMs: 1200, // pause before each take, so the signer can reset
   maxTakeMs: 3000, // give up on a take if no hand is seen
   k: 3, // neighbours that must agree
-  // Max average distance to the 3 nearest examples. Measured on our dataset:
-  // frames of the taught sign stay within 0.12; the nearest *other* sign is at
-  // 0.97+, random hands at 2.9+. 0.4 allows ~3x normal wobble, 2x margin to others.
-  maxDistance: 0.4,
+  // Max average distance to the 3 nearest examples. Measured on our dataset
+  // (teach from one person's frames, re-sign with the hand tilted):
+  //   0.4 -> tilted 15°: 0% matched (too strict: re-signed signs were not recognised)
+  //   1.0 -> tilted 15°: 88% matched; other signs' frames 1% (and combine() lets
+  //          the core sign win when the hand is closer to it); random / no-sign hands 0.
+  maxDistance: 1.0,
   maxSigns: 20,
 };
 
@@ -108,6 +110,9 @@ export function createTaughtStore(storage = globalThis.localStorage) {
  * confidence = share of the k nearest examples that agree; ratio = distance / maxDistance (<= 1 accepted).
  */
 export function matchTaught(taught, features, { k = TEACH.k, maxDistance = TEACH.maxDistance } = {}) {
+  // Two hands = twice as many numbers that can wobble, so distances are ~√2 larger:
+  // scale the limit (measured: a two-hand sign re-signed 15° tilted sits at ~1.1).
+  const limit = maxDistance * Math.sqrt(handsIn(features));
   const near = [];
   for (const s of taught) for (const ex of s.samples) near.push({ id: s.id, d: dist(features, ex) });
   if (!near.length) return null;
@@ -118,20 +123,29 @@ export function matchTaught(taught, features, { k = TEACH.k, maxDistance = TEACH
   const [label, count] = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
   const mine = top.filter((n) => n.id === label);
   const distance = mine.reduce((t, n) => t + n.d, 0) / mine.length;
-  if (distance > maxDistance) return null;
-  return { label, confidence: count / top.length, distance, ratio: distance / maxDistance };
+  if (distance > limit) return null;
+  return { label, confidence: count / top.length, distance, ratio: distance / limit };
+}
+
+/** How many hands are in a 126-number vector (a missing hand is all zeros). At least 1. */
+export function handsIn(features) {
+  let n = 0;
+  for (let h = 0; h < 2; h++) if (features.slice(h * 63, h * 63 + 63).some((v) => v !== 0)) n++;
+  return Math.max(1, n);
 }
 
 /**
  * Combine the neural net (core signs) and the kNN (taught signs).
  * Both must be accepted on their own; if both are, take the one the hand is
- * closer to (lower ratio = closer to its examples).
+ * actually closer to: the taught examples (knn.distance) or the core sign's
+ * average hand (nn.distance). Both are distances in the same feature space.
  */
 export function combine(nn, knn, { threshold = 0.8, noSign = 'NONE' } = {}) {
   const nnOk = nn && nn.label !== noSign && !nn.gated && nn.confidence >= threshold;
   const knnOk = knn && knn.confidence >= threshold;
   if (nnOk && knnOk) {
-    return (knn.ratio ?? 1) < (nn.ratio ?? 1) ? { ...knn, from: 'taught' } : { ...nn, from: 'model' };
+    const taughtCloser = Number.isFinite(nn.distance) ? knn.distance <= nn.distance : (knn.ratio ?? 1) < (nn.ratio ?? 1);
+    return taughtCloser ? { ...knn, from: 'taught' } : { ...nn, from: 'model' };
   }
   if (knnOk) return { ...knn, from: 'taught' };
   if (nn) return { ...nn, from: 'model' };

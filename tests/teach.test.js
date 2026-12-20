@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { signId, resolveSign, createTaughtStore, matchTaught, combine, recordTakes, TEACH } from '../src/teach.js';
+import { signId, resolveSign, createTaughtStore, matchTaught, combine, recordTakes, handsIn, TEACH } from '../src/teach.js';
 import vocab from '../src/data/signs.json';
 
 // A fake localStorage, so "survives a reload" can be tested by making a new store.
@@ -93,6 +93,34 @@ describe('combining the model and taught signs', () => {
   });
   it('a taught match needs its neighbours to agree', () => {
     expect(combine(nn('NONE'), { label: 'COFFEE', confidence: 0.67, ratio: 0.2 }).label).toBe('NONE');
+  });
+  it('when both accept, real distances decide (same scale), not ratios', () => {
+    // the model's ratio looks better, but the hand is actually closer to the taught examples
+    const model = nn('BUS', { ratio: 0.3, distance: 0.9 });
+    expect(combine(model, { label: 'GO', confidence: 1, ratio: 0.7, distance: 0.7 }).label).toBe('GO');
+    expect(combine(model, { label: 'GO', confidence: 1, ratio: 0.5, distance: 1.2 }).label).toBe('BUS');
+  });
+});
+
+describe('taught signs tolerate re-signing a little differently', () => {
+  // one-hand base shape, then the same shape with every number moved
+  const oneHand = Array.from({ length: 126 }, (_, i) => (i < 63 ? Math.sin(i) * 0.5 : 0));
+  const shift = (f, d) => f.map((v) => (v === 0 ? 0 : v + d));
+  const store = createTaughtStore(fakeStorage());
+  store.add({ id: 'GO', en: 'go' }, Array.from({ length: 40 }, () => oneHand));
+  it('matches a re-signed hand at distance ~0.9 (was rejected with the old 0.4 limit)', () => {
+    const resigned = shift(oneHand, 0.9 / Math.sqrt(63)); // distance 0.9 from every example
+    expect(matchTaught(store.all, resigned)?.label).toBe('GO');
+    expect(matchTaught(store.all, resigned, { maxDistance: 0.4 })).toBeNull();
+  });
+  it('two-hand signs get √2 more room (both hands wobble)', () => {
+    const twoHands = oneHand.map((v, i) => (i < 63 ? v : Math.cos(i) * 0.5));
+    const two = createTaughtStore(fakeStorage());
+    two.add({ id: 'HELP', en: 'help' }, Array.from({ length: 40 }, () => twoHands));
+    const resigned = shift(twoHands, 1.2 / Math.sqrt(126)); // distance 1.2
+    expect(handsIn(twoHands)).toBe(2);
+    expect(matchTaught(two.all, resigned)?.label).toBe('HELP'); // limit 1.41
+    expect(matchTaught(store.all, shift(oneHand, 1.2 / Math.sqrt(63)))).toBeNull(); // one hand: limit 1.0
   });
 });
 

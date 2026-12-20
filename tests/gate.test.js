@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildGate, gateRatio, passesGate } from '../src/gate.js';
+import { buildGate, gateRatio, gateDistance, passesGate } from '../src/gate.js';
 
 const near = (base, d) => base.map((v, i) => v + (i % 2 ? d : -d));
 const A = [1, 0, 0, 0];
@@ -42,5 +42,21 @@ describe('unknown-hand gate', () => {
 
   it('lets everything through when there is no gate file', () => {
     expect(passesGate(null, 'A', [9, 9, 9, 9])).toBe(true);
+  });
+
+  it('a steadily recorded sign may grow towards (never past halfway to) its nearest other sign', () => {
+    // A and B are 1.41 apart; recorded so steadily that the spread alone gives a tiny radius
+    const strict = buildGate(items, { neighbourFraction: 0 });
+    const roomy = buildGate(items, { neighbourFraction: 0.5 });
+    const tilted = near(A, 0.25); // a re-signed A, a bit different from the recording
+    expect(passesGate(strict, 'A', tilted)).toBe(false); // the HELP problem
+    expect(passesGate(roomy, 'A', tilted)).toBe(true);
+    expect(passesGate(roomy, 'A', B)).toBe(false); // still never accepts the other sign
+    expect(roomy.centroids.every((c) => c.r <= Math.SQRT2 / 2 + 1e-4)).toBe(true);
+  });
+
+  it('gives the real distance to a sign, for comparing with taught signs', () => {
+    expect(gateDistance(gate, 'A', A)).toBeLessThan(0.05);
+    expect(gateDistance(gate, 'NOPE', A)).toBe(Infinity);
   });
 });
