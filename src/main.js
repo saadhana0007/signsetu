@@ -40,7 +40,7 @@ function updateModelChip() {
   setStatus('model', 'ok', `${classifier.labels.length - 1} signs + no-sign${n ? ` · ${n} taught` : ''}`);
 }
 setStatus('model', 'todo', 'loading…');
-loadClassifier()
+loadClassifier(vocab.signs)
   .then((c) => {
     classifier = c;
     confirmer.config.noSign = c.noSign;
@@ -341,6 +341,8 @@ const btnSosNow = document.getElementById('sos-now');
 const sosEnabled = document.getElementById('sos-enabled');
 sosEnabled.checked = localStorage.getItem('signsetu.sos') !== 'off';
 sosEnabled.addEventListener('change', () => localStorage.setItem('signsetu.sos', sosEnabled.checked ? 'on' : 'off'));
+// Backup: one tap opens the same (simulated) alert, if signing HELP isn't possible or isn't recognised.
+document.getElementById('btn-sos').addEventListener('click', () => startSos());
 
 let sosCancelCountdown = null;
 let sosLocation = null; // Promise of { location, reason }

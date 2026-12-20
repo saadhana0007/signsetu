@@ -16,14 +16,27 @@ async function fetchJson(name, optional = false) {
 
 /** Load the model once. Uses the CPU backend: for a model this small it is
  *  fast (about 0.2 ms) and leaves the GPU to MediaPipe. */
-export async function loadClassifier() {
+export async function loadClassifier(signs = []) {
   await tf.setBackend('cpu');
   const [model, meta, gate] = await Promise.all([
     tf.loadLayersModel(BASE + 'model.json'),
     fetchJson('labels.json'),
     fetchJson('gate.json', true),
   ]);
-  return { model, labels: meta.labels, noSign: meta.noSign, gate };
+  return { model, labels: meta.labels, noSign: meta.noSign, gate, slack: gateSlackFrom(signs) };
+}
+
+/**
+ * Signs that get extra room in the unknown-hand check (from signs.json "gateSlack").
+ * Used for HELP: missing an emergency sign is worse than a rare false alarm (which
+ * has a 5 s cancel). Only when the network is very sure ("gateMinConfidence").
+ * Measured for HELP at 2.5 / 0.9: tilted 25° accepted 0% -> 100%; 0 of 1,280 other-sign
+ * frames and 0 of 3,000 random two-hand shapes became HELP.
+ */
+export function gateSlackFrom(signs) {
+  const out = {};
+  for (const s of signs) if (s.gateSlack > 1) out[s.id] = { factor: s.gateSlack, minConfidence: s.gateMinConfidence ?? 0.9 };
+  return out;
 }
 
 /**
@@ -39,7 +52,9 @@ export function classify(classifier, features) {
   const ratio = checked ? gateRatio(classifier.gate, top.label, features) : 0;
   // distance to the sign's average hand: lets combine() compare with taught signs fairly
   const distance = checked ? gateDistance(classifier.gate, top.label, features) : undefined;
-  if (ratio > 1) {
+  const slack = classifier.slack?.[top.label];
+  const limit = slack && top.confidence >= slack.minConfidence ? slack.factor : 1;
+  if (ratio > limit) {
     return { label: classifier.noSign, confidence: top.confidence, raw: top.label, gated: true, ratio, distance };
   }
   return { ...top, raw: top.label, gated: false, ratio, distance };

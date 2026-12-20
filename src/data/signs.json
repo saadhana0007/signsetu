@@ -4,7 +4,7 @@
     { "id": "ME", "en": "me", "ta": "நான்", "islrtc": "", "heard": ["me", "i", "my", "myself", "நான்", "நானே", "எனக்கு", "என்னை", "என்", "என்னுடைய"] },
     { "id": "WATER", "en": "water", "ta": "தண்ணீர்", "islrtc": "", "heard": ["water", "தண்ணீர*", "தண்ணி*", "நீர்"] },
     { "id": "WANT", "en": "want", "ta": "வேண்டும்", "islrtc": "", "heard": ["want*", "need*", "வேண்டும்", "வேண்டுமா", "வேணும்"] },
-    { "id": "HELP", "en": "help", "ta": "உதவி", "islrtc": "", "heard": ["help*", "உதவ*"] },
+    { "id": "HELP", "en": "help", "ta": "உதவி", "islrtc": "", "heard": ["help*", "உதவ*"], "gateSlack": 2.5, "gateMinConfidence": 0.9 },
     { "id": "FOOD", "en": "food", "ta": "சாப்பாடு", "islrtc": "", "heard": ["food", "eat*", "meal*", "lunch", "dinner", "breakfast", "சாப்பா*", "சாப்பி*", "உணவு*"] },
     { "id": "DOCTOR", "en": "doctor", "ta": "மருத்துவர்", "islrtc": "", "heard": ["doctor*", "dr", "மருத்துவர*", "டாக்டர*"] },
     { "id": "PAIN", "en": "pain", "ta": "வலி", "islrtc": "", "heard": ["pain*", "hurt*", "ache*", "வலி*"] },

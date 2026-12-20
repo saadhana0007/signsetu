@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tf } from '../src/tf.js'; // the same slim build the app ships
-import { topLabel } from '../src/classifier.js';
+import { topLabel, classify, gateSlackFrom } from '../src/classifier.js';
+import vocab from '../src/data/signs.json';
 import { chooseSpeech, findVoice } from '../src/speech.js';
 import { buildModel, augment, seededRandom, evaluate } from '../src/model.js';
 import { FEATURES } from '../src/normalise.js';
@@ -8,6 +9,25 @@ import { FEATURES } from '../src/normalise.js';
 describe('classifier helpers', () => {
   it('picks the most likely label', () => {
     expect(topLabel([0.1, 0.7, 0.2], ['ME', 'WATER', 'WANT'])).toEqual({ label: 'WATER', confidence: 0.7 });
+  });
+});
+
+describe('emergency sign gets extra room in the unknown-hand check', () => {
+  // a fake 2-label "network" that always says HELP with the given confidence
+  const fakeModel = (conf) => ({ predict: (x) => tf.tidy(() => tf.tensor2d([[1 - conf, conf]])) });
+  const gate = { centroids: [{ label: 'HELP', c: [0, 0], r: 1 }] };
+  const make = (conf) => ({ model: fakeModel(conf), labels: ['NONE', 'HELP'], noSign: 'NONE', gate, slack: gateSlackFrom(vocab.signs) });
+  it('HELP is configured in signs.json', () => {
+    expect(gateSlackFrom(vocab.signs).HELP).toEqual({ factor: 2.5, minConfidence: 0.9 });
+  });
+  it('accepts HELP a bit outside its usual range when the network is very sure', async () => {
+    await tf.setBackend('cpu');
+    expect(classify(make(0.97), [2, 0])).toMatchObject({ label: 'HELP', gated: false });
+  });
+  it('still rejects it when the network is unsure, or the hand is far away', async () => {
+    await tf.setBackend('cpu');
+    expect(classify(make(0.85), [2, 0])).toMatchObject({ label: 'NONE', gated: true, raw: 'HELP' });
+    expect(classify(make(0.99), [3, 0])).toMatchObject({ label: 'NONE', gated: true });
   });
 });
 
