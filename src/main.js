@@ -131,7 +131,7 @@ function loop() {
 const holdEl = document.getElementById('hold');
 const holdFill = document.getElementById('hold-fill');
 const liveSign = document.getElementById('live-sign');
-const RING = 276.5;
+const RING = 75; // hold gauge arc length (pathLength 100, 270° of it)
 
 let latestFeatures = null; // newest hand vector (null = no hand), read by teach mode
 let teaching = false;

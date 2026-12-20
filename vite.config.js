@@ -3,7 +3,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
 
-/** "<commit> · <build time IST>", e.g. "8b44758 · 20 Dec 09:20". */
+/** "version <commit>", e.g. "version 8b44758". */
 function appVersion() {
   let commit = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
   if (!commit) {
@@ -13,8 +13,7 @@ function appVersion() {
       commit = 'dev';
     }
   }
-  const time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${commit} · ${time}`;
+  return `version ${commit}`;
 }
 import { devApi } from './scripts/dev-api.js';
 
@@ -34,8 +33,8 @@ const pwa = VitePWA({
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#0f1720',
-    theme_color: '#0f1720',
+    background_color: '#08090b',
+    theme_color: '#08090b',
     icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   },
   workbox: {

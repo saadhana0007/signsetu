@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f1720" />
+    <meta name="theme-color" content="#08090b" />
     <meta name="description" content="SignSetu turns Indian Sign Language into spoken Tamil and English." />
     <title>SignSetu</title>
   </head>
   <body>
     <header class="topbar">
+      <span class="logo" aria-hidden="true">S</span>
       <h1>SignSetu</h1>
       <p class="tagline">ISL → தமிழ் / English</p>
     </header>
@@ -24,6 +25,8 @@
     </details>
 
     <main>
+      <!-- Left column on laptops (one column on phones): camera, signed words, captions -->
+      <div class="col col-main">
       <!-- Camera + hand skeleton. Video is processed on this device only. -->
       <section class="stage" id="stage" aria-label="Camera">
         <video id="video" playsinline muted></video>
@@ -31,11 +34,14 @@
         <div class="hud" id="hud" hidden>
           <span id="fps">0 FPS</span> · <span id="hand-count">0 hands</span> · <span id="live-sign">no sign</span>
         </div>
-        <!-- Progress ring: fills while a sign is held; full = confirmed (0.7 s) -->
+        <!-- Hold gauge (270° arc): fills while a sign is held; full = confirmed (0.7 s).
+             pathLength="100": the arc is 75 units long, the gap at the bottom 25. -->
         <div class="hold" id="hold" hidden>
           <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="hold-track" cx="50" cy="50" r="44" />
-            <circle class="hold-fill" id="hold-fill" cx="50" cy="50" r="44" />
+            <circle class="hold-ticks" cx="50" cy="50" r="35" pathLength="100"
+              stroke-dasharray="0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 4.4 0.6 24.4" />
+            <circle class="hold-track" cx="50" cy="50" r="44" pathLength="100" />
+            <circle class="hold-fill" id="hold-fill" cx="50" cy="50" r="44" pathLength="100" />
           </svg>
           <div class="hold-text"><span id="hold-ta" lang="ta"></span><span id="hold-en"></span></div>
         </div>
@@ -69,6 +75,10 @@
         <p class="cap-en" id="cap-en" lang="en">—</p>
         <p class="cap-source" id="cap-source"></p>
       </section>
+      </div>
+
+      <!-- Right column on laptops: phrases, listen, teach, learn, settings -->
+      <div class="col col-side">
 
       <!-- Context packs: ready phrases for a place; tap one to say it at once -->
       <section class="packs" aria-label="Ready phrases for this place">
@@ -141,6 +151,7 @@
           </select>
         </label>
         <button id="btn-recheck" type="button" class="secondary">Recheck connections</button>
+      </div>
       </div>
       <p class="app-version" id="app-version"></p>
     </main>
