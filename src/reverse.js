@@ -70,6 +70,8 @@ export function micErrorMessage(code) {
       return 'Microphone permission was denied. Allow the microphone for this site in the browser settings, then try again.';
     case 'no-speech':
       return 'No speech heard. Tap the mic and speak a little louder.';
+    case 'quiet':
+      return 'The microphone picked up almost no sound. Check the input device (Windows: Settings → Sound → Input) and that the mic is not muted.';
     case 'audio-capture':
     case 'NotFoundError':
       return 'No microphone found on this device.';
@@ -81,52 +83,98 @@ export function micErrorMessage(code) {
 }
 
 /**
- * Listen once with the browser's recogniser. Resolves with the final text.
- * onPartial(text) shows words while they are being said.
+ * Listen with the browser's recogniser until the speaker pauses (silenceMs after
+ * the last word), stop() is called, or maxMs. Keeps listening across short pauses,
+ * so a whole sentence (or several) is caught. Resolves with the text.
+ * onPartial(text) is called with the words so far, while they are being said.
  * Rejects with an Error whose .code is the recogniser's error name.
  */
-export function listenBrowser({ lang, onPartial = () => {}, Recognition = getRecognitionClass(), maxMs = 15000 }) {
+export function listenBrowser({ lang, onPartial = () => {}, Recognition = getRecognitionClass(), maxMs = 30000, silenceMs = 2500, timers = globalThis }) {
   return new Promise((resolve, reject) => {
     const rec = new Recognition();
     rec.lang = lang;
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
     let finalText = '';
+    let interimText = '';
     let failed = null;
-    const timer = setTimeout(() => rec.stop(), maxMs);
+    let silence = null;
+    const maxTimer = timers.setTimeout(() => rec.stop(), maxMs);
+    let ended = false;
     rec.onresult = (e) => {
+      if (ended) return; // a late result after stopping must not overwrite the final text
+      // Rebuild from all results: robust to browsers that resend earlier results.
+      let fin = '';
       let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript;
-        else interim += r[0].transcript;
+        if (r.isFinal) fin += r[0].transcript + ' ';
+        else interim += r[0].transcript + ' ';
       }
-      onPartial((finalText + ' ' + interim).trim());
+      finalText = fin.trim();
+      interimText = interim.trim();
+      onPartial(`${finalText} ${interimText}`.trim());
+      // The speaker paused: stop shortly after the last word.
+      timers.clearTimeout(silence);
+      silence = timers.setTimeout(() => rec.stop(), silenceMs);
     };
     rec.onerror = (e) => (failed = e.error || 'unknown');
     rec.onend = () => {
-      clearTimeout(timer);
-      if (failed && !(failed === 'no-speech' && finalText)) {
+      if (ended) return;
+      ended = true;
+      timers.clearTimeout(maxTimer);
+      timers.clearTimeout(silence);
+      listenBrowser.current = null;
+      // Stopped mid-word: keep what was being said.
+      const text = `${finalText} ${interimText}`.trim();
+      if (failed && !(text && (failed === 'no-speech' || failed === 'aborted'))) {
         reject(Object.assign(new Error(micErrorMessage(failed)), { code: failed }));
-      } else resolve(finalText.trim());
+      } else resolve(text);
     };
     rec.start();
     listenBrowser.current = rec;
   });
 }
 
+/** Watch the microphone loudness (0..1), so the user can see it hears them. Returns stop(). */
+export function watchLevel(stream, onLevel) {
+  const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Ctx) return () => {};
+  const ctx = new Ctx();
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Uint8Array(analyser.fftSize);
+  let raf = 0;
+  const tick = () => {
+    analyser.getByteTimeDomainData(buf);
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v - 128) / 128);
+    onLevel(peak);
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+  return () => {
+    cancelAnimationFrame(raf);
+    ctx.close().catch(() => {});
+    onLevel(0);
+  };
+}
+
 // ---- Sarvam fallback: record audio, send to /api/stt -------------------------------
 
 /** Start recording from the microphone. Returns { stop(): Promise<Blob>, mimeType }. */
-export async function startRecording({ maxMs = 15000, onAutoStop = () => {} } = {}) {
+export async function startRecording({ maxMs = 15000, onAutoStop = () => {}, onLevel = null } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const stopLevel = onLevel ? watchLevel(stream, onLevel) : () => {};
   const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
   const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
   const chunks = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((resolve) => {
     recorder.onstop = () => {
+      stopLevel();
       stream.getTracks().forEach((t) => t.stop()); // release the mic (the browser's mic icon goes away)
       resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
     };

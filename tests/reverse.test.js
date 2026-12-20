@@ -82,6 +82,49 @@ describe('two-way mode: engines', () => {
     await expect(listenBrowser({ lang: 'ta-IN', Recognition })).rejects.toMatchObject({ code: 'network' });
   });
 
+  it('browser recogniser: keeps listening across a pause, shows the words live, stops after the silence', async () => {
+    const pending = [];
+    const timers = { setTimeout: (fn, ms) => (pending.push({ fn, ms }), pending.length), clearTimeout: (id) => id && (pending[id - 1].fn = null) };
+    const partials = [];
+    let rec;
+    const Recognition = fakeRecognition((r) => {
+      rec = r;
+      r.onresult({ resultIndex: 0, results: [result('மருத்துவர்', true)] });
+      // speaker pauses, then goes on: the old result is resent with a new one
+      r.onresult({ resultIndex: 1, results: [result('மருத்துவர்', true), result('எங்', false)] });
+      r.onresult({ resultIndex: 1, results: [result('மருத்துவர்', true), result('எங்கே', true)] });
+    });
+    const done = listenBrowser({ lang: 'ta-IN', Recognition, timers, onPartial: (t) => partials.push(t) });
+    await Promise.resolve();
+    expect(rec.continuous).toBe(true);
+    expect(partials).toEqual(['மருத்துவர்', 'மருத்துவர் எங்', 'மருத்துவர் எங்கே']);
+    // the silence timer (2.5 s after the LAST word) is the one still armed
+    const armed = pending.filter((p) => p.fn && p.ms === 2500);
+    expect(armed).toHaveLength(1);
+    armed[0].fn();
+    await expect(done).resolves.toBe('மருத்துவர் எங்கே');
+  });
+
+  it('browser recogniser: tapping stop mid-word keeps the words heard so far', async () => {
+    let rec;
+    const Recognition = fakeRecognition((r) => {
+      rec = r;
+      r.onresult({ resultIndex: 0, results: [result('தண்ணீர் வே', false)] });
+      r.onerror({ error: 'aborted' });
+      r.onend();
+    });
+    await expect(listenBrowser({ lang: 'ta-IN', Recognition })).resolves.toBe('தண்ணீர் வே');
+    expect(rec).toBeTruthy();
+  });
+
+  it('browser recogniser: nothing said gives a no-speech error (the app then asks Sarvam)', async () => {
+    const Recognition = fakeRecognition((r) => {
+      r.onerror({ error: 'no-speech' });
+      r.onend();
+    });
+    await expect(listenBrowser({ lang: 'en-IN', Recognition })).rejects.toMatchObject({ code: 'no-speech' });
+  });
+
   it('Sarvam: posts the audio with the language and returns the text', async () => {
     let seen;
     const fetchImpl = async (url, init) => {

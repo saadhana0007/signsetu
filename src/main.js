@@ -592,13 +592,18 @@ function cardArt(id) {
   return t ? { hands: featuresToHands(t.samples[Math.floor(t.samples.length / 2)]) } : {};
 }
 
-/** Show what was heard and its sign cards. */
-function showHeard(text) {
-  heardEl.classList.remove('partial');
+/** Show what was heard and its sign cards. partial = still being spoken (updates live). */
+let shownCards = '';
+function showHeard(text, partial = false) {
+  heardEl.classList.toggle('partial', partial);
   heardEl.textContent = text || '';
   const matches = matchSigns(text, allSigns());
+  const key = matches.map((m) => m.id).join(' ');
+  // While speaking, only redraw the cards when the matched signs change.
+  if (partial && key === shownCards) return matches;
+  shownCards = key;
   cardsEl.replaceChildren(...matches.map((m) => makeCard(infoFor(m.id), cardArt(m.id))));
-  if (text && !matches.length) {
+  if (text && !matches.length && !partial) {
     cardsEl.append(Object.assign(document.createElement('p'), { className: 'no-cards', textContent: 'No sign card for these words yet: read the text above.' }));
   }
   return matches;
@@ -609,6 +614,33 @@ function micIdle() {
   btnMic.classList.remove('live');
   btnMic.disabled = false;
   btnMic.textContent = MIC_LABEL;
+  showLevel(0);
+  micLevel.hidden = true;
+}
+
+// Mic loudness bar: shows the microphone is really picking the speaker up.
+const micLevel = document.getElementById('mic-level');
+const micLevelBar = micLevel.querySelector('span');
+let loudSeen = false;
+function showLevel(v) {
+  micLevelBar.style.width = `${Math.min(100, Math.round(v * 250))}%`;
+  if (v > 0.06) loudSeen = true;
+}
+
+// Android Chrome's recogniser can't share the mic with a recording, so the
+// backup recording (sent to Sarvam if the browser hears nothing) runs on laptops only.
+const canRecordAlongside = hasRecorder && !/Android/i.test(navigator.userAgent);
+
+async function transcribeBackup(backup, lang, why) {
+  setListenStatus(`${why}: checking the recording with Sarvam…`);
+  btnMic.disabled = true;
+  btnMic.textContent = '… கேட்கிறது';
+  const text = await transcribeSarvam(await backup.stop(), lang);
+  const m = showHeard(text);
+  setListenStatus(
+    text ? `Heard via Sarvam · ${m.length} sign card${m.length === 1 ? '' : 's'}` : loudSeen ? 'Nothing understood. Tap and try again, a little slower.' : micErrorMessage('quiet'),
+    !text,
+  );
 }
 
 async function onMic() {
@@ -633,16 +665,23 @@ async function onMic() {
     }
     return;
   }
-  if (listening) return; // browser mode stops by itself when the speaker pauses
+  // Browser mode, second tap: stop now (the words so far are kept).
+  if (listening) {
+    listenBrowser.current?.stop();
+    return;
+  }
 
   const engine = pickEngine({ hasRecognition, hasRecorder, browserFailed });
   if (!engine) return setListenStatus('This browser cannot use the microphone for speech. Try Chrome.', true);
   listening = true;
+  loudSeen = false;
   btnMic.classList.add('live');
+  showHeard('', true);
 
   if (engine === 'sarvam') {
     try {
-      recording = await startRecording({ maxMs: 15000, onAutoStop: () => recording && onMic() });
+      micLevel.hidden = false;
+      recording = await startRecording({ maxMs: 15000, onAutoStop: () => recording && onMic(), onLevel: showLevel });
       btnMic.textContent = '⏹ Tap when done';
       setListenStatus('Listening (Sarvam)… tap again when the speaker has finished (max 15 s).');
     } catch (err) {
@@ -653,28 +692,48 @@ async function onMic() {
     return;
   }
 
-  btnMic.textContent = '🔴 Listening…';
-  setListenStatus('Listening… speak now.');
+  // Laptop: also record, so nothing is lost if the browser's recogniser misses it.
+  let backup = null;
+  if (canRecordAlongside) {
+    try {
+      backup = await startRecording({ maxMs: 30000, onLevel: showLevel });
+      micLevel.hidden = false;
+    } catch {
+      backup = null; // e.g. permission denied: the recogniser reports it below
+    }
+  }
+  btnMic.textContent = '⏹ Listening… tap to stop';
+  setListenStatus('Listening… speak now. Words appear below as you speak.');
   try {
-    const text = await listenBrowser({
-      lang,
-      onPartial: (t) => {
-        heardEl.textContent = t;
-        heardEl.classList.add('partial');
-      },
-    });
-    const m = showHeard(text);
-    setListenStatus(text ? `Heard via browser · ${m.length} sign card${m.length === 1 ? '' : 's'}` : 'Nothing heard. Tap and try again.', !text);
+    const text = await listenBrowser({ lang, onPartial: (t) => showHeard(t, true) });
+    if (text) {
+      backup?.stop(); // not needed
+      const m = showHeard(text);
+      setListenStatus(`Heard via browser · ${m.length} sign card${m.length === 1 ? '' : 's'}`);
+    } else if (backup) {
+      await transcribeBackup(backup, lang, 'The browser heard nothing');
+    } else {
+      showHeard('');
+      setListenStatus('Nothing heard. Tap and try again.', true);
+    }
   } catch (err) {
-    if (FALLBACK_ERRORS.has(err.code) && hasRecorder) {
+    if (backup && err.code !== 'not-allowed') {
+      // The recogniser failed (no speech, network, …) but we have the audio: ask Sarvam.
+      try {
+        await transcribeBackup(backup, lang, err.code === 'no-speech' ? 'The browser heard nothing' : `Browser recognition failed (${err.code})`);
+      } catch (e) {
+        setListenStatus(e.message, true);
+      }
+    } else if (FALLBACK_ERRORS.has(err.code) && hasRecorder) {
       // This browser's recogniser can't work here: use Sarvam from now on.
       browserFailed = true;
       sessionStorage.setItem('signsetu.sttFallback', '1');
       setListenStatus(`Browser speech recognition unavailable (${err.code}): switched to Sarvam. Tap the mic again.`, true);
     } else {
-      setListenStatus(err.message, true);
+      setListenStatus(err.code === 'no-speech' && !loudSeen && backup ? micErrorMessage('quiet') : err.message, true);
     }
   } finally {
+    backup?.stop();
     micIdle();
   }
 }

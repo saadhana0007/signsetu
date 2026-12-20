@@ -233,6 +233,10 @@ button.mic.live { background: var(--bad); color: #fff; animation: pulse 1.2s eas
 .heard { margin: 0; font-size: clamp(1.3rem, 5vw, 2rem); font-weight: 700; line-height: 1.3; }
 .heard:empty { display: none; }
 .heard.partial { color: var(--muted); }
+.heard.partial::after { content: ' …'; }
+.mic-level { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.mic-level[hidden] { display: none; }
+.mic-level span { display: block; height: 100%; width: 0; background: var(--ok); transition: width 80ms linear; }
 .sign-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .sign-cards:empty { display: none; }
 .sign-card { margin: 0; background: #000; border-radius: var(--radius); padding: 8px; display: grid; gap: 6px; text-align: center; }
