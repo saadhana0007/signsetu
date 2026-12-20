@@ -1,6 +1,21 @@
 import { defineConfig, loadEnv } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+
+/** "<commit> · <build time IST>", e.g. "8b44758 · 20 Dec 09:20". */
+function appVersion() {
+  let commit = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+  if (!commit) {
+    try {
+      commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      commit = 'dev';
+    }
+  }
+  const time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${commit} · ${time}`;
+}
 import { devApi } from './scripts/dev-api.js';
 
 // Offline support (PWA). After the first visit, the app, the sign model, the
@@ -49,6 +64,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [ssl && basicSsl(), devApi(), pwa].filter(Boolean),
+    // Shown at the bottom of the page, so we can tell which version a phone is running.
+    define: { __APP_VERSION__: JSON.stringify(appVersion()) },
     server: ssl ? { host: true } : { host: 'localhost', port: 5180 },
     preview: ssl ? { host: true } : { host: 'localhost', port: 5181 },
     test: {

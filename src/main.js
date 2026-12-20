@@ -643,6 +643,22 @@ async function transcribeBackup(backup, lang, why) {
   );
 }
 
+/** Record with the mic for Sarvam; the next tap on the mic stops and transcribes. */
+async function startSarvamListening(status) {
+  listening = true;
+  btnMic.classList.add('live');
+  try {
+    micLevel.hidden = false;
+    recording = await startRecording({ maxMs: 15000, onAutoStop: () => recording && onMic(), onLevel: showLevel });
+    btnMic.textContent = '⏹ Tap when done';
+    setListenStatus(status);
+  } catch (err) {
+    recording = null;
+    setListenStatus(micErrorMessage(err.name), true);
+    micIdle();
+  }
+}
+
 async function onMic() {
   const lang = listenLang.value;
   if (navigator.onLine === false) return setListenStatus(micErrorMessage('offline'), true);
@@ -678,19 +694,7 @@ async function onMic() {
   btnMic.classList.add('live');
   showHeard('', true);
 
-  if (engine === 'sarvam') {
-    try {
-      micLevel.hidden = false;
-      recording = await startRecording({ maxMs: 15000, onAutoStop: () => recording && onMic(), onLevel: showLevel });
-      btnMic.textContent = '⏹ Tap when done';
-      setListenStatus('Listening (Sarvam)… tap again when the speaker has finished (max 15 s).');
-    } catch (err) {
-      recording = null;
-      setListenStatus(micErrorMessage(err.name), true);
-      micIdle();
-    }
-    return;
-  }
+  if (engine === 'sarvam') return startSarvamListening('Listening (Sarvam)… tap again when the speaker has finished (max 15 s).');
 
   // Laptop: also record, so nothing is lost if the browser's recogniser misses it.
   let backup = null;
@@ -704,6 +708,7 @@ async function onMic() {
   }
   btnMic.textContent = '⏹ Listening… tap to stop';
   setListenStatus('Listening… speak now. Words appear below as you speak.');
+  let retryWithSarvam = false;
   try {
     const text = await listenBrowser({ lang, onPartial: (t) => showHeard(t, true) });
     if (text) {
@@ -729,12 +734,17 @@ async function onMic() {
       browserFailed = true;
       sessionStorage.setItem('signsetu.sttFallback', '1');
       setListenStatus(`Browser speech recognition unavailable (${err.code}): switched to Sarvam. Tap the mic again.`, true);
+    } else if (err.code === 'no-speech' && hasRecorder) {
+      retryWithSarvam = true; // no recording to fall back on: listen again, with Sarvam
     } else {
-      setListenStatus(err.code === 'no-speech' && !loudSeen && backup ? micErrorMessage('quiet') : err.message, true);
+      setListenStatus(err.message, true);
     }
   } finally {
     backup?.stop();
     micIdle();
+  }
+  if (retryWithSarvam) {
+    await startSarvamListening("The browser didn't catch that. Listening again with Sarvam: speak now, then tap ⏹ when done.");
   }
 }
 
@@ -746,6 +756,21 @@ if (!hasRecognition && !hasRecorder) {
   setListenStatus('This browser has no speech recognition or microphone recording. Two-way mode needs Chrome, Edge or Safari.', true);
 } else if (!hasRecognition || browserFailed) {
   setListenStatus('Using Sarvam speech-to-text (online): tap to start, tap again to stop.');
+}
+
+// ---- App version + updates -----------------------------------------------------
+document.getElementById('app-version').textContent = `SignSetu ${__APP_VERSION__}`;
+// The offline cache serves the previous version first; when the new version has
+// installed itself, reload once so nobody keeps running old code by accident.
+// (Not on the very first visit, and not while the mic or a hold is in progress.)
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    const reload = () => (listening || recording ? setTimeout(reload, 1000) : location.reload());
+    reload();
+  });
 }
 
 // Dev-only testing hook (stripped from production builds): in the browser console,

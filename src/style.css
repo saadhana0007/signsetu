@@ -234,6 +234,7 @@ button.mic.live { background: var(--bad); color: #fff; animation: pulse 1.2s eas
 .heard:empty { display: none; }
 .heard.partial { color: var(--muted); }
 .heard.partial::after { content: ' …'; }
+.app-version { margin: 4px 0 0; text-align: center; color: var(--muted); font-size: 0.75rem; }
 .mic-level { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
 .mic-level[hidden] { display: none; }
 .mic-level span { display: block; height: 100%; width: 0; background: var(--ok); transition: width 80ms linear; }
