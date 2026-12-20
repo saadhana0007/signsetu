@@ -237,7 +237,7 @@ $('btn-train').addEventListener('click', async () => {
     await import('@tensorflow/tfjs-core/dist/register_all_gradients.js'); // needed to train
     await tf.setBackend('cpu');
     const { toTrainingData, trainModel, saveModelFiles, gateItems } = await import('../src/model.js');
-    const { buildGate } = await import('../src/gate.js');
+    const { buildGate, GATE_MARGIN } = await import('../src/gate.js');
     const data = toTrainingData(samples, labels);
     const epochs = 60;
     const { model } = await trainModel(tf, data.xs, data.ys, labels.length, {
@@ -248,7 +248,7 @@ $('btn-train').addEventListener('click', async () => {
     });
     const noSign = vocab.signs.find((s) => s.noSign)?.id;
     const people = new Set(data.samples.map((s) => s.person)).size;
-    const gate = buildGate(gateItems(data, noSign), { margin: 1.5 }); // same margin as scripts/train.mjs
+    const gate = buildGate(gateItems(data, noSign), { margin: GATE_MARGIN }); // same margin as scripts/train.mjs
     await saveModelFiles(tf, model, labels, { noSign, threshold: 0.8, trainedOn: data.xs.length, people }, async (name, content) => {
       const blob = new Blob([content], { type: name.endsWith('.bin') ? 'application/octet-stream' : 'application/json' });
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });

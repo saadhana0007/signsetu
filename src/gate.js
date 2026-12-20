@@ -22,7 +22,13 @@ function quantile(sorted, q) {
  * items: [{ label, group, features }]  (group = person, so each signing style gets its own average)
  * margin: how much wider than the spread of real examples we still accept.
  */
-export function buildGate(items, { quantileQ = 0.98, margin = 1.5, minRadius = 0.15 } = {}) {
+// 2.0 chosen by experiment (scripts/train.mjs numbers): at 1.5, tilting the hands
+// by 15° rejected half of real WANT frames although the network still said WANT;
+// at 2.0 those are accepted, no wrong sign is accepted, and random hands still
+// can't pass the 0.7 s hold.
+export const GATE_MARGIN = 2.0;
+
+export function buildGate(items, { quantileQ = 0.98, margin = GATE_MARGIN, minRadius = 0.15 } = {}) {
   const groups = new Map();
   for (const it of items) {
     const key = `${it.label}\u0000${it.group}`;

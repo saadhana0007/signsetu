@@ -7,13 +7,12 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import * as tf from '@tensorflow/tfjs';
 import { parseDataset } from '../src/dataset.js';
 import { toTrainingData, trainModel, predictBatch, evaluate, seededRandom, saveModelFiles, gateItems } from '../src/model.js';
-import { buildGate, passesGate } from '../src/gate.js';
+import { buildGate, passesGate, GATE_MARGIN } from '../src/gate.js';
 
 const DATASET = process.argv[2] || 'data/dataset.json';
 const OUT_DIR = 'public/model';
 const EPOCHS = 60;
 const THRESHOLD = 0.8; // same as src/confirm.js
-const GATE_MARGIN = 1.5; // chosen by experiment: keeps known signs, rejects random/untrained hands
 
 await tf.setBackend('cpu');
 const samples = parseDataset(JSON.parse(readFileSync(DATASET, 'utf8')));

@@ -44,6 +44,7 @@ On the **demo phone** (and a backup laptop):
 | Problem | Do this |
 |---|---|
 | Hall Wi-Fi is down | Keep going: signing, sentences (phrase table) and the hospital/bus/shop phrases work offline. Two-way mode needs internet: switch to mobile data or skip it. |
+| WANT / HELP / DOCTOR / PAIN / MEDICINE not recognised | These are two-hand signs: keep **both hands** inside the camera picture (the counter must say "2 hands"). Sit a little further from a laptop camera. |
 | A sign isn't recognised | Move closer to the light, hold the hand steady in the middle of the screen. The counter (top left of the camera) shows what the model sees. Or tap the matching phrase in the pack: it speaks at once. |
 | A judge's signs aren't recognised | Expected (we tested: the model is trained on two signers). Show **Teach a sign**: they teach their own WATER in 10 s and it works. |
 | No sound | Volume / silent mode. The caption is always shown, read it out. |
@@ -57,8 +58,8 @@ On the **demo phone** (and a backup laptop):
 ## 4. Numbers you can say (all measured — don't claim anything else)
 
 - **Recognising a sign:** about 0.2 ms per prediction on the phone/laptop CPU; the hold-to-confirm is 0.7 s.
-- **Random hand shapes:** 0 of 500 accepted as a sign (with our "unknown hand" check; 206 of 500 without it).
-- **Accuracy:** for a person the model has *never seen*, 74–77% of frames classified correctly. That's why teach-a-sign exists. (Don't quote the 100% random-split figure: it is inflated.)
+- **Random hand shapes:** 0 of 500 accepted as a sign (with our "unknown hand" check; 218 of 500 without it).
+- **Accuracy:** for a person the model has *never seen*, 71–80% of frames classified correctly. That's why teach-a-sign exists. (Don't quote the 100% random-split figure: it is inflated.)
 - **Teach a sign:** about 10 seconds; 0 of 1,360 core-sign frames were taken over by a taught sign.
 - **Sentence:** 0.4–0.9 s with Gemini; offline phrase table instantly (19 sentences).
 - **Two-way:** Sarvam speech-to-text 0.15–0.4 s; the language is always sent (auto-detect heard Tamil "தண்ணீர்" as Telugu).
